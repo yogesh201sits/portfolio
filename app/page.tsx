@@ -1,69 +1,75 @@
-import Image from "next/image";
+import { IBM_Plex_Mono } from "next/font/google";
+import PatternWaves from "../components/PatternWaves";
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  variable: "--font-plex-mono",
+  weight: ["400", "500"],
+});
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main
+      className={`${plexMono.variable} relative min-h-screen overflow-hidden bg-[#f0ece6] text-[#171717]`}
+    >
+      {/* Right visual */}
+      <div className="pointer-events-none absolute right-0 top-0 h-full w-[52vw]">
+        <PatternWaves
+          preset="silk"
+          color="#fc8a7d"
+          backgroundColor="#f0ece6"
+          fade="edges"
+          interactive
+          cursorSize={50}
+          cursorStrength={0.6}
+          pattern="dot"
+          wave="silk"
+          spacing={9}
+          markSize={0.95}
+          depth={0.95}
+          light={0}
+          shine={0.8}
+          contrast={1.2}
+          speed={0.35}
+          scale={1}
+          direction={20}
+          opacity={1}
+          fadeSize={0.5}
+          characters=".:-=+*#%@"
+          intro
+          paused={false}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+      </div>
+
+      {/* Hero content */}
+      <section className="relative z-10 flex min-h-screen items-center px-6 py-12 sm:px-10 lg:px-[6vw]">
+        <div className="w-full">
+          <h1 className="max-w-[70vw] text-left text-[clamp(4rem,9vw,8rem)] font-semibold leading-[0.78] tracking-[-0.085em]">
+            YOGESH
+            <br />
+            <span className="text-[#fc8a7d]">JAMDADE</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+          <div className="mt-12 flex max-w-2xl flex-col gap-5 sm:ml-[4vw] lg:ml-[8vw]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
+              Software Engineer
+            </span>
+
+            <p className="max-w-md text-lg leading-7 tracking-[-0.02em] text-[#171717]/70 sm:text-xl">
+              I build systems around AI, infrastructure, and developer tools.
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </section>
+
+      {/* Footer markers */}
+      <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:left-10">
+        01 / INTRO
+      </div>
+
+      <div className="absolute bottom-6 right-6 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:right-10">
+        YJ—001
+      </div>
+    </main>
   );
 }
