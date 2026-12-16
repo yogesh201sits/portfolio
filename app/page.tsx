@@ -1,5 +1,6 @@
 import { IBM_Plex_Mono } from "next/font/google";
 import PatternWaves from "../components/PatternWaves";
+import SkillsSection from "../components/SkillsSection";
 
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -10,66 +11,70 @@ const plexMono = IBM_Plex_Mono({
 export default function Home() {
   return (
     <main
-      className={`${plexMono.variable} relative min-h-screen overflow-hidden bg-[#f0ece6] text-[#171717]`}
+      className={`${plexMono.variable} bg-[#f0ece6] text-[#171717]`}
     >
-      {/* Right visual */}
-      <div className="pointer-events-none absolute right-0 top-0 h-full w-[52vw]">
-        <PatternWaves
-          preset="silk"
-          color="#fc8a7d"
-          backgroundColor="#f0ece6"
-          fade="edges"
-          interactive
-          cursorSize={50}
-          cursorStrength={0.6}
-          pattern="dot"
-          wave="silk"
-          spacing={9}
-          markSize={0.95}
-          depth={0.95}
-          light={0}
-          shine={0.8}
-          contrast={1.2}
-          speed={0.35}
-          scale={1}
-          direction={20}
-          opacity={1}
-          fadeSize={0.5}
-          characters=".:-=+*#%@"
-          intro
-          paused={false}
-        />
-      </div>
+      <section className="relative min-h-screen overflow-hidden">
+        {/* Right visual */}
+        <div className="pointer-events-none absolute right-0 top-0 h-full w-[52vw]">
+          <PatternWaves
+            preset="silk"
+            color="#fc8a7d"
+            backgroundColor="#f0ece6"
+            fade="edges"
+            interactive
+            cursorSize={50}
+            cursorStrength={0.6}
+            pattern="dot"
+            wave="silk"
+            spacing={9}
+            markSize={0.95}
+            depth={0.95}
+            light={0}
+            shine={0.8}
+            contrast={1.2}
+            speed={0.35}
+            scale={1}
+            direction={20}
+            opacity={1}
+            fadeSize={0.5}
+            characters=".:-=+*#%@"
+            intro
+            paused={false}
+          />
+        </div>
 
-      {/* Hero content */}
-      <section className="relative z-10 flex min-h-screen items-center px-6 py-12 sm:px-10 lg:px-[6vw]">
-        <div className="w-full">
-          <h1 className="max-w-[70vw] text-left text-[clamp(4rem,9vw,8rem)] font-semibold leading-[0.78] tracking-[-0.085em]">
-            YOGESH
-            <br />
-            <span className="text-[#fc8a7d]">JAMDADE</span>
-          </h1>
+        {/* Hero content */}
+        <div className="relative z-10 flex min-h-screen items-center px-6 py-12 sm:px-10 lg:px-[6vw]">
+          <div className="w-full">
+            <h1 className="max-w-[70vw] text-left text-[clamp(4rem,9vw,8rem)] font-semibold leading-[0.78] tracking-[-0.085em]">
+              YOGESH
+              <br />
+              <span className="text-[#fc8a7d]">JAMDADE</span>
+            </h1>
 
-          <div className="mt-12 flex max-w-2xl flex-col gap-5 sm:ml-[4vw] lg:ml-[8vw]">
-            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
-              Software Engineer
-            </span>
+            <div className="mt-12 flex max-w-2xl flex-col gap-5 sm:ml-[4vw] lg:ml-[8vw]">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
+                Software Engineer
+              </span>
 
-            <p className="max-w-md text-lg leading-7 tracking-[-0.02em] text-[#171717]/70 sm:text-xl">
-              I build systems around AI, infrastructure, and developer tools.
-            </p>
+              <p className="max-w-md text-lg leading-7 tracking-[-0.02em] text-[#171717]/70 sm:text-xl">
+                I build systems around AI, infrastructure, and developer tools.
+              </p>
+            </div>
           </div>
+        </div>
+
+        {/* Footer markers */}
+        <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:left-10">
+          01 / INTRO
+        </div>
+
+        <div className="absolute bottom-6 right-6 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:right-10">
+          YJ—001
         </div>
       </section>
 
-      {/* Footer markers */}
-      <div className="absolute bottom-6 left-6 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:left-10">
-        01 / INTRO
-      </div>
-
-      <div className="absolute bottom-6 right-6 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:right-10">
-        YJ—001
-      </div>
+      <SkillsSection />
     </main>
   );
 }
