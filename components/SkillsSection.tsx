@@ -60,10 +60,10 @@ export default function SkillsSection() {
   return (
     <section
       aria-labelledby="skills-heading"
-      className="relative overflow-x-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
+      className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
     >
       {/* Top section marker */}
-      <div className="flex items-center justify-between">
+      <div className="relative z-10 flex items-center justify-between">
         <h2
           id="skills-heading"
           className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45"
@@ -76,7 +76,7 @@ export default function SkillsSection() {
       </div>
 
       {/* Editorial skill rows */}
-      <div className="mx-auto mt-14 flex max-w-6xl flex-col divide-y divide-[#171717]/10 sm:mt-16">
+      <div className="relative z-10 mx-auto mt-14 flex max-w-6xl flex-col divide-y divide-[#171717]/10 sm:mt-16">
         {SKILL_GROUPS.map((group) => (
           <div
             key={group.index}
@@ -99,7 +99,7 @@ export default function SkillsSection() {
       </div>
 
       {/* Bottom markers */}
-      <div className="mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
+      <div className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
         <span>02 / SKILLS</span>
         <span>YJ—002</span>
       </div>

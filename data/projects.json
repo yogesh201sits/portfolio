@@ -1,0 +1,56 @@
+[
+  {
+    "id": "mercy",
+    "number": "01",
+    "name": "Mercy",
+    "category": "AI INFRASTRUCTURE",
+    "description": "Universal undo and recovery infrastructure for AI agent actions.",
+    "technologies": ["TypeScript", "Bun", "PostgreSQL"],
+    "githubUrl": "https://github.com/yogesh201sits/mercy"
+  },
+  {
+    "id": "terrax",
+    "number": "02",
+    "name": "Terrax",
+    "category": "AI OBSERVABILITY",
+    "description": "An observability platform for tracing and monitoring AI agent execution.",
+    "technologies": ["TypeScript", "OpenTelemetry", "AI Agents"],
+    "githubUrl": null
+  },
+  {
+    "id": "orbit",
+    "number": "03",
+    "name": "Orbit",
+    "category": "WORKFLOW INFRASTRUCTURE",
+    "description": "A self-hostable durable execution engine for reliable background workflows.",
+    "technologies": ["Bun", "TypeScript", "PostgreSQL"],
+    "githubUrl": null
+  },
+  {
+    "id": "dono",
+    "number": "04",
+    "name": "Dono",
+    "category": "DEVELOPER TOOLS",
+    "description": "A lightweight TypeScript library for asynchronous task scheduling and concurrency control.",
+    "technologies": ["TypeScript", "Bun", "ESM"],
+    "githubUrl": "https://github.com/yogesh201sits/Dono"
+  },
+  {
+    "id": "persista",
+    "number": "05",
+    "name": "Persista",
+    "category": "AI INFRASTRUCTURE",
+    "description": "AI memory infrastructure.",
+    "technologies": ["TypeScript", "AI"],
+    "githubUrl": "https://github.com/yogesh201sits/persista"
+  },
+  {
+    "id": "obsidia",
+    "number": "06",
+    "name": "Obsidia",
+    "category": "PRODUCTIVITY",
+    "description": "A Notion-inspired workspace for notes with real-time synchronization.",
+    "technologies": ["Web Development", "Real-time Sync"],
+    "githubUrl": "https://github.com/yogesh201sits/Obsidia"
+  }
+]

@@ -1,5 +1,6 @@
 import { IBM_Plex_Mono } from "next/font/google";
 import PatternWaves from "../components/PatternWaves";
+import ProjectsSection from "../components/ProjectsSection";
 import SkillsSection from "../components/SkillsSection";
 
 const plexMono = IBM_Plex_Mono({
@@ -75,6 +76,7 @@ export default function Home() {
       </section>
 
       <SkillsSection />
+      <ProjectsSection />
     </main>
   );
 }
