@@ -505,7 +505,7 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     stencil: false,
     powerPreference: 'default'
   });
-  if (!gl) return null;
+  if (!gl || gl.isContextLost()) return null;
   const captureProgram = link(gl, CAPTURE);
   const blurProgram = link(gl, BLUR);
   const plateProgram = link(gl, PLATE);
@@ -723,6 +723,7 @@ const ReflectiveCard = ({
   const camRef = useRef<HTMLVideoElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
   const errorRef = useRef(onWebcamError);
+  const introPlayedRef = useRef(false);
   const [inView, setInView] = useState(false);
   const [generation, setGeneration] = useState(0);
 
@@ -1058,7 +1059,8 @@ const ReflectiveCard = ({
       for (const type of mediaEvents) element.addEventListener(type, onMedia);
     }
 
-    if (settingsRef.current.intro && !reduced && generation === 0) {
+    if (settingsRef.current.intro && !reduced && generation === 0 && !introPlayedRef.current) {
+      introPlayedRef.current = true;
       x.p = 0.62;
       y.p = -0.55;
       light.p = 1;
@@ -1162,7 +1164,14 @@ const ReflectiveCard = ({
       style={{ ...cardStyle, ...style }}
     >
       <div ref={bodyRef} className="relative box-border h-full w-full flex-1 overflow-hidden" style={BODY_STYLE}>
-        <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-hidden="true" />
+        {inView && (
+          <canvas
+            key={generation}
+            ref={canvasRef}
+            className="absolute inset-0 block h-full w-full"
+            aria-hidden="true"
+          />
+        )}
         <div className="relative z-[1] box-border flex h-full flex-col p-[var(--rc-pad)]">
           {children ?? (
             <>
