@@ -2,6 +2,7 @@ import { IBM_Plex_Mono } from "next/font/google";
 import PatternWaves from "../components/PatternWaves";
 import ProjectsSection from "../components/ProjectsSection";
 import SkillsSection from "../components/SkillsSection";
+import SocialLinks from "../components/SocialLinks";
 
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -47,11 +48,15 @@ export default function Home() {
         {/* Hero content */}
         <div className="relative z-10 flex min-h-svh items-center px-6 py-16 sm:px-10 sm:py-12 lg:px-[6vw]">
           <div className="w-full">
-            <h1 className="max-w-full text-left text-[clamp(2.85rem,13vw,8rem)] font-semibold leading-[0.82] tracking-[-0.06em] sm:max-w-[70vw] sm:text-[clamp(4rem,9vw,8rem)] sm:leading-[0.78] sm:tracking-[-0.085em]">
-              YOGESH
-              <br />
-              <span className="text-[#fc8a7d]">JAMDADE</span>
-            </h1>
+            <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between md:gap-10">
+              <h1 className="max-w-full text-left text-[clamp(2.85rem,13vw,8rem)] font-semibold leading-[0.82] tracking-[-0.06em] sm:max-w-[70vw] sm:text-[clamp(4rem,8.5vw,8rem)] sm:leading-[0.78] sm:tracking-[-0.085em] md:max-w-[54vw] lg:max-w-[58vw]">
+                YOGESH
+                <br />
+                <span className="text-[#fc8a7d]">JAMDADE</span>
+              </h1>
+
+              <SocialLinks />
+            </div>
 
             <div className="mt-12 flex max-w-2xl flex-col gap-5 sm:ml-[4vw] lg:ml-[8vw]">
               <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
