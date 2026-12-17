@@ -14,9 +14,9 @@ export default function Home() {
     <main
       className={`${plexMono.variable} bg-[#f0ece6] text-[#171717]`}
     >
-      <section className="relative min-h-screen overflow-hidden">
+      <section className="relative min-h-svh overflow-hidden">
         {/* Right visual */}
-        <div className="pointer-events-none absolute right-0 top-0 h-full w-[52vw]">
+        <div className="pointer-events-none absolute right-0 top-0 h-full w-full opacity-35 sm:w-[52vw] sm:opacity-100">
           <PatternWaves
             preset="silk"
             color="#fc8a7d"
@@ -45,9 +45,9 @@ export default function Home() {
         </div>
 
         {/* Hero content */}
-        <div className="relative z-10 flex min-h-screen items-center px-6 py-12 sm:px-10 lg:px-[6vw]">
+        <div className="relative z-10 flex min-h-svh items-center px-6 py-16 sm:px-10 sm:py-12 lg:px-[6vw]">
           <div className="w-full">
-            <h1 className="max-w-[70vw] text-left text-[clamp(4rem,9vw,8rem)] font-semibold leading-[0.78] tracking-[-0.085em]">
+            <h1 className="max-w-full text-left text-[clamp(2.85rem,13vw,8rem)] font-semibold leading-[0.82] tracking-[-0.06em] sm:max-w-[70vw] sm:text-[clamp(4rem,9vw,8rem)] sm:leading-[0.78] sm:tracking-[-0.085em]">
               YOGESH
               <br />
               <span className="text-[#fc8a7d]">JAMDADE</span>

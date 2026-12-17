@@ -30,9 +30,9 @@ export default function ProjectCard({ project }: ProjectCardProps) {
         intro={true}
         webcam={false}
         width="100%"
-        height={360}
+        height="auto"
         radius={20}
-        className="w-full"
+        className="min-h-[340px] w-full sm:h-[360px]"
       >
         <div className="flex h-full flex-col justify-between text-white">
           {/* Top metadata */}

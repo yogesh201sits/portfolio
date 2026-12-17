@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Camera,
@@ -267,10 +267,27 @@ function buildSceneObjects(
 
 export default function SkillCapsule3D({ variant, className = '' }: SkillCapsule3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+  const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const next = entries.some((entry) => entry.isIntersecting);
+        setInView(next);
+      },
+      { rootMargin: '250px 0px', threshold: 0.01 }
+    );
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !inView) return;
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -292,6 +309,21 @@ export default function SkillCapsule3D({ variant, className = '' }: SkillCapsule
     gl.canvas.style.display = 'block';
     container.appendChild(gl.canvas);
 
+    let lost = false;
+    let rafId = 0;
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      lost = true;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+    const onContextRestored = () => {
+      setGeneration((g) => g + 1);
+    };
+    gl.canvas.addEventListener('webglcontextlost', onContextLost);
+    gl.canvas.addEventListener('webglcontextrestored', onContextRestored);
+
     const camera = new Camera(gl, { fov: 34 });
     camera.position.set(0, 0.15, 5.1);
 
@@ -302,6 +334,7 @@ export default function SkillCapsule3D({ variant, className = '' }: SkillCapsule
     const updateObjects = buildSceneObjects(gl, root, variant);
 
     const resize = () => {
+      if (lost) return;
       const rect = container.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
       renderer.setSize(rect.width, rect.height);
@@ -336,10 +369,10 @@ export default function SkillCapsule3D({ variant, className = '' }: SkillCapsule
     );
     intersectionObserver.observe(container);
 
-    let rafId = 0;
     const startTime = performance.now();
 
     const renderFrame = (now: number) => {
+      if (lost) return;
       rafId = requestAnimationFrame(renderFrame);
       if (!isVisible) return;
 
@@ -367,12 +400,16 @@ export default function SkillCapsule3D({ variant, className = '' }: SkillCapsule
       intersectionObserver.disconnect();
       container.removeEventListener('pointermove', onPointerMove);
       container.removeEventListener('pointerleave', onPointerLeave);
+      gl.canvas.removeEventListener('webglcontextlost', onContextLost);
+      gl.canvas.removeEventListener('webglcontextrestored', onContextRestored);
       if (gl.canvas.parentNode === container) {
         container.removeChild(gl.canvas);
       }
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (!lost) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
     };
-  }, [variant]);
+  }, [variant, inView, generation]);
 
   return (
     <div

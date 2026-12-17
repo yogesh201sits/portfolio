@@ -678,6 +678,7 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     gl.deleteBuffer(buffer);
     gl.deleteVertexArray(vao);
     for (const item of [captureProgram, blurProgram, plateProgram]) gl.deleteProgram(item.program);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
   };
 
   return { upload, renderEnv, renderPlate, dispose };
@@ -722,7 +723,21 @@ const ReflectiveCard = ({
   const camRef = useRef<HTMLVideoElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
   const errorRef = useRef(onWebcamError);
+  const [inView, setInView] = useState(false);
   const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setInView(entries.some((entry) => entry.isIntersecting));
+      },
+      { rootMargin: '250px 0px', threshold: 0.01 }
+    );
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
 
   const palette = theme === 'light' ? 'light' : 'dark';
   const settings: Settings = {
@@ -764,7 +779,7 @@ const ReflectiveCard = ({
     const canvas = canvasRef.current;
     const videoElement = videoRef.current;
     const camElement = camRef.current;
-    if (!root || !body || !canvas || !videoElement || !camElement) return;
+    if (!root || !body || !canvas || !videoElement || !camElement || !inView) return;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const renderer = createRenderer(canvas);
@@ -1075,7 +1090,7 @@ const ReflectiveCard = ({
       }
       renderer?.dispose();
     };
-  }, [generation]);
+  }, [inView, generation]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -1143,10 +1158,10 @@ const ReflectiveCard = ({
   return (
     <div
       ref={rootRef}
-      className={`relative box-border max-w-full touch-pan-y select-none ${className}`.trim()}
+      className={`relative box-border flex max-w-full flex-col touch-pan-y select-none ${className}`.trim()}
       style={{ ...cardStyle, ...style }}
     >
-      <div ref={bodyRef} className="relative box-border h-full w-full overflow-hidden" style={BODY_STYLE}>
+      <div ref={bodyRef} className="relative box-border h-full w-full flex-1 overflow-hidden" style={BODY_STYLE}>
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-hidden="true" />
         <div className="relative z-[1] box-border flex h-full flex-col p-[var(--rc-pad)]">
           {children ?? (

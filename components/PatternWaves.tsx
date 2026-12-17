@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Renderer, Program, Mesh, Triangle, RenderTarget, Texture } from 'ogl';
 
@@ -505,6 +505,21 @@ const PatternWaves = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<Settings | null>(null);
   const wakeRef = useRef<(() => void) | null>(null);
+  const [inView, setInView] = useState(true);
+  const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setInView(entries.some((entry) => entry.isIntersecting));
+      },
+      { rootMargin: '300px 0px', threshold: 0.01 }
+    );
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   const base = SURFACE_PRESETS[preset] || SURFACE_PRESETS.silk;
   const pick = <K extends keyof PresetValues>(value: PresetValues[K] | undefined, key: K): PresetValues[K] =>
@@ -547,7 +562,7 @@ const PatternWaves = ({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return undefined;
+    if (!container || !inView) return undefined;
 
     const renderer = new Renderer({ alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     const gl = renderer.gl;
@@ -565,7 +580,9 @@ const PatternWaves = ({
 
     const geometry = new Triangle(gl);
     const blank = new Texture(gl);
-    const floatTargets = !!gl.getExtension('EXT_color_buffer_float');
+    const floatTargets = !!(
+      gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
+    );
 
     const dispose = (target: RenderTarget) => {
       gl.deleteFramebuffer(target.buffer);
@@ -904,6 +921,18 @@ const PatternWaves = ({
       if (!document.hidden) start();
     };
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      alive = false;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const onContextRestored = () => {
+      setGeneration((g) => g + 1);
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointerout', onPointerOut, { passive: true });
@@ -926,11 +955,14 @@ const PatternWaves = ({
     resize();
 
     return () => {
+      const wasAlive = alive;
       alive = false;
       visible = false;
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerout', onPointerOut);
@@ -944,10 +976,12 @@ const PatternWaves = ({
       }
       dispose(fieldTarget);
       gl.deleteTexture(atlasTexture.texture);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (wasAlive) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, []);
+  }, [inView, generation]);
 
   return <div ref={containerRef} className={`pattern-waves ${className}`.trim()} style={style} />;
 };
