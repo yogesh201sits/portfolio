@@ -14,7 +14,7 @@ import {
   Transform,
 } from 'ogl';
 
-export type SkillSceneVariant = 'languages' | 'frontend' | 'backend' | 'database';
+export type SkillSceneVariant = 'languages' | 'frontend' | 'backend' | 'database' | 'genai';
 
 interface SkillCapsule3DProps {
   variant: SkillSceneVariant;
@@ -213,6 +213,45 @@ function buildSceneObjects(
       nodes.forEach((node, i) => {
         const angle = t * 1.2 + (i * Math.PI * 2) / 3;
         node.position.set(Math.cos(angle) * 1.25, Math.sin(angle * 1.5) * 0.45, Math.sin(angle) * 0.7);
+      });
+    };
+  }
+
+  if (variant === 'genai') {
+    const core = new Mesh(gl, {
+      geometry: new Sphere(gl, { radius: 0.42, widthSegments: 24, heightSegments: 20 }),
+      program: makeProgram(gl, CORAL, CREAM, 0.1),
+    });
+    core.setParent(root);
+
+    const halo = new Mesh(gl, {
+      geometry: new Torus(gl, { radius: 0.96, tube: 0.08, radialSegments: 16, tubularSegments: 48 }),
+      program: makeProgram(gl, SLATE, CORAL, 0.06),
+    });
+    halo.setParent(root);
+
+    const satellites: Mesh[] = [];
+    for (let i = 0; i < 4; i++) {
+      const sat = new Mesh(gl, {
+        geometry: new Sphere(gl, { radius: 0.16, widthSegments: 16, heightSegments: 12 }),
+        program: makeProgram(gl, i % 2 === 0 ? CREAM : CORAL, CORAL, 0.08),
+      });
+      sat.setParent(root);
+      satellites.push(sat);
+    }
+
+    return (t: number) => {
+      const pulse = 1 + Math.sin(t * 2) * 0.06;
+      core.scale.set(pulse, pulse, pulse);
+      halo.rotation.x = 0.7 + t * 0.45;
+      halo.rotation.y = t * 0.55;
+      satellites.forEach((sat, i) => {
+        const angle = t * 1.1 + (i * Math.PI) / 2;
+        sat.position.set(
+          Math.cos(angle) * 1.15,
+          Math.sin(angle * 1.3 + i) * 0.55,
+          Math.sin(angle) * 0.75
+        );
       });
     };
   }

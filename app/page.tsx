@@ -1,5 +1,6 @@
 import { IBM_Plex_Mono } from "next/font/google";
 import PatternWaves from "../components/PatternWaves";
+import PortfolioNav from "../components/PortfolioNav";
 import ProjectsSection from "../components/ProjectsSection";
 import SkillsSection from "../components/SkillsSection";
 import SocialLinks from "../components/SocialLinks";
@@ -15,7 +16,8 @@ export default function Home() {
     <main
       className={`${plexMono.variable} bg-[#f0ece6] text-[#171717]`}
     >
-      <section className="relative min-h-svh overflow-hidden">
+      <PortfolioNav />
+      <section id="intro" className="relative min-h-svh overflow-hidden">
         {/* Right visual */}
         <div className="pointer-events-none absolute right-0 top-0 h-full w-full opacity-35 sm:w-[52vw] sm:opacity-100">
           <PatternWaves

@@ -37,6 +37,13 @@ const SKILL_GROUPS: SkillGroup[] = [
     right: ['Git', 'Docker', 'Bun'],
     variant: 'database',
   },
+  {
+    index: '05',
+    category: 'GEN AI',
+    left: ['LangChain', 'LangGraph'],
+    right: ['RAG', 'Agentic AI'],
+    variant: 'genai',
+  },
 ];
 
 function SkillTokens({ items }: { items: string[] }) {
@@ -59,6 +66,7 @@ function SkillTokens({ items }: { items: string[] }) {
 export default function SkillsSection() {
   return (
     <section
+      id="skills"
       aria-labelledby="skills-heading"
       className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
     >
@@ -71,7 +79,7 @@ export default function SkillsSection() {
           02 / SKILLS
         </h2>
         <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
-          STACK—04
+          STACK—05
         </span>
       </div>
 

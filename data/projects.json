@@ -15,7 +15,7 @@
     "category": "AI OBSERVABILITY",
     "description": "An observability platform for tracing and monitoring AI agent execution.",
     "technologies": ["TypeScript", "OpenTelemetry", "AI Agents"],
-    "githubUrl": null
+    "githubUrl": "https://github.com/yogesh201sits/terrax"
   },
   {
     "id": "orbit",
@@ -24,20 +24,11 @@
     "category": "WORKFLOW INFRASTRUCTURE",
     "description": "A self-hostable durable execution engine for reliable background workflows.",
     "technologies": ["Bun", "TypeScript", "PostgreSQL"],
-    "githubUrl": null
-  },
-  {
-    "id": "dono",
-    "number": "04",
-    "name": "Dono",
-    "category": "DEVELOPER TOOLS",
-    "description": "A lightweight TypeScript library for asynchronous task scheduling and concurrency control.",
-    "technologies": ["TypeScript", "Bun", "ESM"],
-    "githubUrl": "https://github.com/yogesh201sits/Dono"
+    "githubUrl": "https://github.com/yogesh201sits/orbit"
   },
   {
     "id": "persista",
-    "number": "05",
+    "number": "04",
     "name": "Persista",
     "category": "AI INFRASTRUCTURE",
     "description": "AI memory infrastructure.",
@@ -46,11 +37,20 @@
   },
   {
     "id": "obsidia",
-    "number": "06",
+    "number": "05",
     "name": "Obsidia",
     "category": "PRODUCTIVITY",
     "description": "A Notion-inspired workspace for notes with real-time synchronization.",
     "technologies": ["Web Development", "Real-time Sync"],
     "githubUrl": "https://github.com/yogesh201sits/Obsidia"
+  },
+  {
+    "id": "endpointx",
+    "number": "06",
+    "name": "EndpointX",
+    "category": "AI INFRASTRUCTURE",
+    "description": "AI-powered system that generates and runs complete backend APIs from natural language prompts in isolated E2B sandboxes.",
+    "technologies": ["TypeScript", "E2B", "AI Agents"],
+    "githubUrl": "https://github.com/yogesh201sits/endpointX"
   }
 ]

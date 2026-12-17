@@ -6,6 +6,7 @@ const projects: Project[] = projectsData;
 export default function ProjectsSection() {
   return (
     <section
+      id="work"
       aria-labelledby="projects-heading"
       className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
     >
