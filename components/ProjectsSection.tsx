@@ -13,7 +13,7 @@ export default function ProjectsSection() {
       {/* Top section marker */}
       <div className="flex items-center justify-between">
         <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
-          03 / SELECTED WORK
+          04 / SELECTED WORK
         </span>
         <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
           WORK—{String(projects.length).padStart(2, '0')}
@@ -42,8 +42,8 @@ export default function ProjectsSection() {
 
       {/* Bottom markers */}
       <div className="mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
-        <span>03 / SELECTED WORK</span>
-        <span>YJ—003</span>
+        <span>04 / SELECTED WORK</span>
+        <span>YJ—004</span>
       </div>
     </section>
   );

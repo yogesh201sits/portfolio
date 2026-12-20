@@ -6,6 +6,7 @@ import GooeyNav, { type GooeyNavItem } from './GooeyNav';
 const SECTIONS = [
   { id: 'intro', label: 'Intro' },
   { id: 'skills', label: 'Skills' },
+  { id: 'education', label: 'Education' },
   { id: 'work', label: 'Work' },
 ] as const;
 

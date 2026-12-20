@@ -1,4 +1,5 @@
 import { IBM_Plex_Mono } from "next/font/google";
+import EducationSection from "../components/EducationSection";
 import PatternWaves from "../components/PatternWaves";
 import PortfolioNav from "../components/PortfolioNav";
 import ProjectsSection from "../components/ProjectsSection";
@@ -83,6 +84,7 @@ export default function Home() {
       </section>
 
       <SkillsSection />
+      <EducationSection />
       <ProjectsSection />
     </main>
   );
