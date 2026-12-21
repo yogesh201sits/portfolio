@@ -8,6 +8,7 @@ const SECTIONS = [
   { id: 'skills', label: 'Skills' },
   { id: 'education', label: 'Education' },
   { id: 'work', label: 'Work' },
+  { id: 'contact', label: 'Contact' },
 ] as const;
 
 const NAV_ITEMS: GooeyNavItem[] = SECTIONS.map((section) => ({
