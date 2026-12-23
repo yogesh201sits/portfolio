@@ -6,10 +6,19 @@ export interface ArchitectureLayer {
   detail: string;
 }
 
+export interface ArchitectureComponent {
+  name: string;
+  path?: string;
+  role: string;
+  summary: string;
+  responsibilities?: string[];
+}
+
 export interface ProjectArchitecture {
   summary: string;
   layers: ArchitectureLayer[];
   diagram?: string;
+  components?: ArchitectureComponent[];
 }
 
 export interface EngineeringDecision {
