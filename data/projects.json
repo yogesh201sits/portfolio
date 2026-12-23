@@ -6,7 +6,50 @@
     "category": "AI INFRASTRUCTURE",
     "description": "Universal undo and recovery infrastructure for AI agent actions.",
     "technologies": ["TypeScript", "Bun", "PostgreSQL"],
-    "githubUrl": "https://github.com/yogesh201sits/mercy"
+    "githubUrl": "https://github.com/yogesh201sits/mercy",
+    "overview": "AI agents increasingly mutate real systems—editing files, updating database rows, and calling external APIs. Mercy provides a transactional safety layer that intercepts agent tool calls, records reversible state snapshots and compensating actions, and enables deterministic rollback when an agent misfires or a workflow fails mid-flight.",
+    "highlights": [
+      "Deterministic action log with pre- and post-execution state snapshots",
+      "Compensating rollback handlers for non-transactional external side effects",
+      "Point-in-time recovery scoped by agent run, session, or individual step"
+    ],
+    "architecture": {
+      "summary": "Mercy sits between the agent runtime and downstream tools as an intercepting execution proxy backed by an append-only PostgreSQL action ledger.",
+      "layers": [
+        {
+          "name": "Action Interceptor",
+          "role": "Execution Boundary",
+          "detail": "Wraps tool invocations to capture intent, parameters, and pre-state before side effects occur."
+        },
+        {
+          "name": "Snapshot & Diff Store",
+          "role": "State Capture",
+          "detail": "Persists structured before/after state deltas and compensating action payloads in PostgreSQL."
+        },
+        {
+          "name": "Rollback Coordinator",
+          "role": "Recovery Engine",
+          "detail": "Replays inverse operations in reverse topological order with idempotency checks."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Compensating Actions Over Pure DB Transactions",
+        "decision": "Modeled every reversible operation with an explicit inverse handler alongside state snapshots.",
+        "rationale": "Database transactions cannot span external HTTP APIs or filesystem mutations; compensating actions keep recovery uniform across heterogeneous tools."
+      },
+      {
+        "title": "Append-Only Action Ledger in PostgreSQL",
+        "decision": "Stored execution history as immutable event records rather than mutating in-place state.",
+        "rationale": "Gives full auditability for agent debugging and allows partial or multi-step rollbacks without losing history."
+      },
+      {
+        "title": "Bun Runtime for Low-Overhead Proxy Execution",
+        "decision": "Built the core runtime and SDK in TypeScript on Bun.",
+        "rationale": "Minimizes proxy latency per tool call while keeping strong end-to-end type safety for tool schemas."
+      }
+    ]
   },
   {
     "id": "terrax",
@@ -15,7 +58,45 @@
     "category": "AI OBSERVABILITY",
     "description": "An observability platform for tracing and monitoring AI agent execution.",
     "technologies": ["TypeScript", "OpenTelemetry", "AI Agents"],
-    "githubUrl": "https://github.com/yogesh201sits/terrax"
+    "githubUrl": "https://github.com/yogesh201sits/terrax",
+    "overview": "Multi-step AI agents are difficult to debug with traditional request logs because failures emerge across reasoning loops, tool invocations, and token-heavy context windows. Terrax captures structured execution traces, latency breakdowns, and cost/token telemetry so engineers can inspect every step of an agent run.",
+    "highlights": [
+      "Hierarchical trace trees linking prompts, model calls, and tool executions",
+      "Token usage, latency, and error-rate attribution per agent step",
+      "OpenTelemetry-native span ingestion for framework-agnostic instrumentation"
+    ],
+    "architecture": {
+      "summary": "Terrax standardizes agent telemetry on OpenTelemetry spans, streaming execution events from instrumented runtimes into a trace-aggregation pipeline.",
+      "layers": [
+        {
+          "name": "OTel Instrumentation SDK",
+          "role": "Telemetry Capture",
+          "detail": "Emits typed spans for LLM calls, retrieval queries, and tool invocations with parent-child context."
+        },
+        {
+          "name": "Span Collector & Normalizer",
+          "role": "Ingestion Pipeline",
+          "detail": "Normalizes provider-specific token and latency metadata into a unified trace schema."
+        },
+        {
+          "name": "Trace Explorer",
+          "role": "Inspection Layer",
+          "detail": "Reconstructs causal execution graphs for debugging loops, retries, and latency bottlenecks."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "OpenTelemetry as the Core Wire Protocol",
+        "decision": "Adopted OpenTelemetry semantic conventions instead of a proprietary trace format.",
+        "rationale": "Lets teams correlate AI agent spans with existing backend service traces without vendor lock-in."
+      },
+      {
+        "title": "Async Non-Blocking Span Export",
+        "decision": "Buffered and flushed telemetry batches out-of-band from the agent critical path.",
+        "rationale": "Ensures observability instrumentation never degrades agent response latency or causes cascading failures."
+      }
+    ]
   },
   {
     "id": "orbit",
@@ -24,7 +105,45 @@
     "category": "WORKFLOW INFRASTRUCTURE",
     "description": "A self-hostable durable execution engine for reliable background workflows.",
     "technologies": ["Bun", "TypeScript", "PostgreSQL"],
-    "githubUrl": "https://github.com/yogesh201sits/orbit"
+    "githubUrl": "https://github.com/yogesh201sits/orbit",
+    "overview": "Long-running background workflows—like multi-stage data pipelines, webhook orchestrations, and agent loops—break easily when processes crash or restart. Orbit is a self-hostable durable execution engine that checkpoints step results in PostgreSQL so workflows resume cleanly from the last completed step.",
+    "highlights": [
+      "Step-level checkpointing and deterministic replay on worker restart",
+      "Configurable retry policies with exponential backoff and dead-letter handling",
+      "Zero external broker dependency—runs directly on PostgreSQL"
+    ],
+    "architecture": {
+      "summary": "Orbit uses PostgreSQL as both the durable state store and coordination queue, allowing stateless workers to claim, execute, and checkpoint workflow steps.",
+      "layers": [
+        {
+          "name": "Workflow SDK",
+          "role": "Authoring Layer",
+          "detail": "Defines workflows as composable async steps with deterministic memoization keys."
+        },
+        {
+          "name": "PostgreSQL State & Lease Queue",
+          "role": "Durability Core",
+          "detail": "Uses row-level locking (SKIP LOCKED) and step journals for exactly-once step progression."
+        },
+        {
+          "name": "Worker Runtime",
+          "role": "Execution Pool",
+          "detail": "Polls leased tasks, executes step handlers on Bun, and commits results atomically."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "PostgreSQL-Backed Queue Instead of Redis/Kafka",
+        "decision": "Used PostgreSQL with SKIP LOCKED for task leasing and workflow state persistence.",
+        "rationale": "Eliminates dual-write consistency bugs between a separate queue and database while keeping self-hosting simple."
+      },
+      {
+        "title": "Memoized Step Replay",
+        "decision": "Persisted each step's serialized output so re-running a workflow skips already-succeeded steps.",
+        "rationale": "Makes crash recovery deterministic and avoids duplicating expensive external side effects."
+      }
+    ]
   },
   {
     "id": "persista",
@@ -33,7 +152,25 @@
     "category": "AI INFRASTRUCTURE",
     "description": "AI memory infrastructure.",
     "technologies": ["TypeScript", "AI"],
-    "githubUrl": "https://github.com/yogesh201sits/persista"
+    "githubUrl": "https://github.com/yogesh201sits/persista",
+    "overview": "Stateless LLM sessions forget user preferences, past decisions, and domain context as soon as a conversation window closes. Persista provides structured, long-term memory primitives for AI applications—handling memory extraction, indexing, and relevance-scoped retrieval across sessions.",
+    "highlights": [
+      "Scoped memory namespaces per user, session, and agent",
+      "Structured fact extraction and deduplication from raw interaction turns",
+      "Clean TypeScript SDK designed for drop-in integration with agent loops"
+    ],
+    "engineeringDecisions": [
+      {
+        "title": "Namespace-Isolated Memory Stores",
+        "decision": "Partitioned memory records strictly by tenant, user, and agent scope at the API boundary.",
+        "rationale": "Prevents cross-session context leakage and simplifies retention and deletion policies."
+      },
+      {
+        "title": "Incremental Fact Consolidation",
+        "decision": "Updated existing memory entries on conflict rather than appending duplicate context chunks.",
+        "rationale": "Keeps retrieved prompt context concise and avoids contradictory facts degrading model accuracy."
+      }
+    ]
   },
   {
     "id": "obsidia",
@@ -42,7 +179,25 @@
     "category": "PRODUCTIVITY",
     "description": "A Notion-inspired workspace for notes with real-time synchronization.",
     "technologies": ["Web Development", "Real-time Sync"],
-    "githubUrl": "https://github.com/yogesh201sits/Obsidia"
+    "githubUrl": "https://github.com/yogesh201sits/Obsidia",
+    "overview": "Obsidia is a collaborative, block-based workspace for structured notes and documentation. It pairs a fast, keyboard-first editing experience with real-time synchronization so edits propagate seamlessly across connected clients without manual saves or page reloads.",
+    "highlights": [
+      "Structured block-based document model for flexible note organization",
+      "Low-latency real-time synchronization across active sessions",
+      "Clean, distraction-free editorial interface focused on writing speed"
+    ],
+    "engineeringDecisions": [
+      {
+        "title": "Optimistic Local-First Updates",
+        "decision": "Applied document mutations immediately in local state before server acknowledgment.",
+        "rationale": "Keeps typing and block reordering responsive even under variable network conditions."
+      },
+      {
+        "title": "Granular Block-Level Sync",
+        "decision": "Synced individual block deltas instead of full document payloads.",
+        "rationale": "Reduces bandwidth overhead and minimizes merge conflicts during concurrent edits."
+      }
+    ]
   },
   {
     "id": "endpointx",
@@ -51,6 +206,44 @@
     "category": "AI INFRASTRUCTURE",
     "description": "AI-powered system that generates and runs complete backend APIs from natural language prompts in isolated E2B sandboxes.",
     "technologies": ["TypeScript", "E2B", "AI Agents"],
-    "githubUrl": "https://github.com/yogesh201sits/endpointX"
+    "githubUrl": "https://github.com/yogesh201sits/endpointX",
+    "overview": "EndpointX turns natural language specifications into live, executable backend APIs. An agentic pipeline plans the route handlers, schemas, and validation logic, writes the generated service into an isolated E2B microVM sandbox, and boots a live endpoint ready for testing and iteration.",
+    "highlights": [
+      "Prompt-to-API generation covering routing, schemas, and runtime wiring",
+      "Isolated execution inside ephemeral E2B sandboxes for safe untrusted code",
+      "Automated verification loop that tests generated endpoints before exposing URLs"
+    ],
+    "architecture": {
+      "summary": "EndpointX orchestrates an LLM code-generation loop connected to ephemeral E2B cloud sandboxes for safe compilation, dependency installation, and live HTTP serving.",
+      "layers": [
+        {
+          "name": "Prompt & Spec Planner",
+          "role": "Synthesis Engine",
+          "detail": "Translates natural language requirements into structured route contracts and TypeScript handlers."
+        },
+        {
+          "name": "E2B Sandbox Orchestrator",
+          "role": "Isolated Runtime",
+          "detail": "Provisions isolated microVMs, writes generated files, installs packages, and starts the API server."
+        },
+        {
+          "name": "Health & Smoke Verifier",
+          "role": "Validation Loop",
+          "detail": "Probes generated endpoints inside the sandbox and feeds runtime errors back to the agent for self-repair."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "E2B MicroVM Isolation Over Local Containers",
+        "decision": "Executed all AI-generated backend code inside dedicated E2B sandboxes.",
+        "rationale": "Provides strong hardware-level isolation for arbitrary generated code and clean ephemeral environments per generation."
+      },
+      {
+        "title": "Closed-Loop Verification Before Handoff",
+        "decision": "Ran automated startup and endpoint checks inside the sandbox and fed failures back to the generator.",
+        "rationale": "Catches syntax, dependency, and runtime errors automatically before returning a live endpoint to the user."
+      }
+    ]
   }
 ]
