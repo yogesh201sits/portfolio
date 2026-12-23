@@ -1,7 +1,7 @@
-import projectsData from '@/data/projects.json';
-import ProjectCard, { type Project } from '@/components/ProjectCard';
+import { getAllProjects } from '@/lib/projects';
+import ProjectCard from '@/components/ProjectCard';
 
-const projects: Project[] = projectsData;
+const projects = getAllProjects();
 
 export default function ProjectsSection() {
   return (
