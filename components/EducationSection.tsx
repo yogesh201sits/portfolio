@@ -50,8 +50,18 @@ export default function EducationSection() {
       aria-labelledby="education-heading"
       className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
     >
+      {/* Background non-interactive solid circle shapes */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 top-44 z-0 h-40 w-40 rounded-full bg-[#fc8a7d]/30 sm:right-6 sm:top-52 sm:h-52 sm:w-52 lg:right-[6vw] lg:top-56 lg:h-60 lg:w-60"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-8 bottom-8 z-0 h-32 w-32 rounded-full bg-[#171717]/[0.07] sm:left-6 sm:bottom-12 sm:h-44 sm:w-44 lg:left-[5vw] lg:h-52 lg:w-52"
+      />
+
       {/* Top section marker */}
-      <div className="flex items-center justify-between">
+      <div className="relative z-10 flex items-center justify-between">
         <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
           03 / EDUCATION
         </span>
@@ -61,7 +71,7 @@ export default function EducationSection() {
       </div>
 
       {/* Section header */}
-      <div className="mx-auto mt-12 max-w-6xl sm:mt-16">
+      <div className="relative z-10 mx-auto mt-12 max-w-6xl sm:mt-16">
         <h2
           id="education-heading"
           className="text-[clamp(2.25rem,4.5vw,4rem)] font-semibold leading-[0.95] tracking-[-0.045em] text-[#171717]"
@@ -179,7 +189,7 @@ export default function EducationSection() {
       </div>
 
       {/* Bottom markers */}
-      <div className="mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
+      <div className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
         <span>03 / EDUCATION</span>
         <span>YJ—003</span>
       </div>
