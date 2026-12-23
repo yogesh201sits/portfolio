@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { IBM_Plex_Mono } from 'next/font/google';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Layers, Cpu, Wrench } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Layers, Cpu, Wrench, Target } from 'lucide-react';
+import MermaidDiagram from '@/components/MermaidDiagram';
 import ProjectLogo from '@/components/ProjectLogo';
 import {
   getAdjacentProjects,
@@ -181,6 +182,20 @@ async function ProjectDetails({
       </section>
 
       <section
+        aria-labelledby="problem-heading"
+        className="border-t border-[#171717]/10 py-12"
+      >
+        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
+          <Target aria-hidden="true" className="h-3.5 w-3.5 text-[#fc8a7d]" />
+          <h2 id="problem-heading">Problem It Solves</h2>
+        </div>
+
+        <p className="mt-5 max-w-3xl text-base leading-7 tracking-[-0.01em] text-[#171717]/80 sm:text-[17px]">
+          {project.problem}
+        </p>
+      </section>
+
+      <section
         aria-labelledby="project-info-heading"
         className="border-t border-[#171717]/10 py-12"
       >
@@ -228,6 +243,13 @@ async function ProjectDetails({
           <p className="mt-5 max-w-3xl text-base leading-7 tracking-[-0.01em] text-[#171717]/80">
             {project.architecture.summary}
           </p>
+
+          {project.architecture.diagram && (
+            <MermaidDiagram
+              chart={project.architecture.diagram}
+              title={`${project.name} Architecture`}
+            />
+          )}
 
           <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-3">
             {project.architecture.layers.map((layer, index) => (

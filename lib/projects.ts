@@ -9,6 +9,7 @@ export interface ArchitectureLayer {
 export interface ProjectArchitecture {
   summary: string;
   layers: ArchitectureLayer[];
+  diagram?: string;
 }
 
 export interface EngineeringDecision {
@@ -26,6 +27,7 @@ export interface Project {
   technologies: string[];
   githubUrl: string | null;
   liveUrl?: string | null;
+  problem: string;
   overview: string;
   highlights: string[];
   architecture?: ProjectArchitecture;
