@@ -33,6 +33,7 @@ export interface ReflectiveCardProps {
   width?: number | string;
   height?: number | string;
   radius?: number;
+  transparent?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -53,6 +54,7 @@ interface Settings {
   radius: number;
   theme: number;
   intro: boolean;
+  transparent: boolean;
 }
 
 interface Source {
@@ -248,6 +250,7 @@ uniform float uBevel;
 uniform float uGlare;
 uniform vec2 uPointer;
 uniform float uTheme;
+uniform float uTransparent;
 
 const float VIEW = ${VIEW_DISTANCE.toFixed(1)};
 const float OVERSCAN = ${OVERSCAN.toFixed(2)};
@@ -418,6 +421,15 @@ void main() {
 
   color += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   color = clamp(color, 0.0, 1.0);
+  if (uTransparent > 0.5) {
+    float glassAlpha = clamp(0.03 + chamfer * 0.1 + highlight * 0.28, 0.0, 0.5) * coverage;
+    vec3 glassLinear = mix(uTint, vec3(1.0), 0.55) * (0.2 + highlight * 0.95 + chamfer * 0.35);
+    vec3 glassColor = pow(clamp(glassLinear, 0.0, 1.0), vec3(1.0 / 2.2));
+    glassColor += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+    glassColor = clamp(glassColor, 0.0, 1.0);
+    fragColor = vec4(glassColor * glassAlpha, glassAlpha);
+    return;
+  }
   fragColor = vec4(color * coverage, coverage);
 }`;
 
@@ -664,6 +676,7 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     gl.uniform1f(u.uGlare, glare);
     gl.uniform2f(u.uPointer, pointerX, pointerY);
     gl.uniform1f(u.uTheme, settings.theme);
+    gl.uniform1f(u.uTransparent, settings.transparent ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
@@ -713,6 +726,7 @@ const ReflectiveCard = ({
   width = 320,
   height = 500,
   radius = 24,
+  transparent = false,
   className = '',
   style
 }: ReflectiveCardProps) => {
@@ -756,7 +770,8 @@ const ReflectiveCard = ({
     tiltStrength: clamp(tiltStrength, 0, 30),
     radius: Math.max(0, radius),
     theme: palette === 'light' ? 1 : 0,
-    intro
+    intro,
+    transparent
   };
   const settingsRef = useRef(settings);
 
@@ -1145,6 +1160,17 @@ const ReflectiveCard = ({
   const corner = Math.max(0, radius);
   const cardStyle = {
     ...THEMES[palette],
+    ...(transparent
+      ? {
+          '--rc-base': 'transparent',
+          '--rc-shadow':
+            palette === 'light'
+              ? '0 16px 36px -20px rgba(23, 23, 23, 0.14), 0 4px 12px -6px rgba(23, 23, 23, 0.08)'
+              : '0 16px 36px -20px rgba(0, 0, 0, 0.35), 0 4px 12px -6px rgba(0, 0, 0, 0.2)',
+          '--rc-rim': palette === 'light' ? 'rgba(23, 23, 23, 0.12)' : 'rgba(255, 255, 255, 0.14)',
+          '--rc-rim-highlight': palette === 'light' ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.2)'
+        }
+      : {}),
     '--rc-width': toPx(width),
     '--rc-height': toPx(height),
     '--rc-radius': `${corner}px`,
@@ -1163,7 +1189,19 @@ const ReflectiveCard = ({
       className={`relative box-border flex max-w-full flex-col touch-pan-y select-none ${className}`.trim()}
       style={{ ...cardStyle, ...style }}
     >
-      <div ref={bodyRef} className="relative box-border h-full w-full flex-1 overflow-hidden" style={BODY_STYLE}>
+      <div
+        ref={bodyRef}
+        className="relative box-border h-full w-full flex-1 overflow-hidden"
+        style={
+          transparent
+            ? {
+                ...BODY_STYLE,
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)'
+              }
+            : BODY_STYLE
+        }
+      >
         {inView && (
           <canvas
             key={generation}
