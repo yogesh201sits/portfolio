@@ -4,6 +4,7 @@ import { IBM_Plex_Mono } from 'next/font/google';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Layers, Cpu, Wrench, Target } from 'lucide-react';
+import ArchitectureComponents from '@/components/ArchitectureComponents';
 import MermaidDiagram from '@/components/MermaidDiagram';
 import ProjectLogo from '@/components/ProjectLogo';
 import {
@@ -272,6 +273,13 @@ async function ProjectDetails({
               </div>
             ))}
           </div>
+
+          {project.architecture.components &&
+            project.architecture.components.length > 0 && (
+              <ArchitectureComponents
+                components={project.architecture.components}
+              />
+            )}
         </section>
       )}
 

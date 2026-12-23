@@ -35,6 +35,98 @@
           "role": "Integrations & API",
           "detail": "Includes @mercy/filesystem, @mercy/postgres persistence, @mercy/sdk (HTTP & local runtime transports), Hono HTTP API, CLI, Next.js + Clerk dashboard, and @mercy/mcp."
         }
+      ],
+      "components": [
+        {
+          "name": "Core Contracts",
+          "path": "packages/core",
+          "role": "Shared Interfaces",
+          "summary": "Defines the shared action, adapter, and snapshot store contracts (contracts.ts, store.ts) used across the runtime and all integrations.",
+          "responsibilities": [
+            "Decouples the recovery engine from system-specific adapters",
+            "Standardizes action payloads, outcomes, and snapshot interfaces"
+          ]
+        },
+        {
+          "name": "Runtime & Action Executor",
+          "path": "packages/runtime",
+          "role": "Orchestration",
+          "summary": "Coordinates action validation, adapter selection, pre-state snapshot capture, execution, journal updates, and undo requests (runtime.ts, action-executor.ts).",
+          "responsibilities": [
+            "Delegates tool operations to the matching adapter via ActionExecutor",
+            "Coordinates action and group lifecycle updates with the journal"
+          ]
+        },
+        {
+          "name": "Action & Group Journals",
+          "path": "packages/journal",
+          "role": "Execution History",
+          "summary": "Maintains action execution history, outcomes, and action-group records (action-journal.ts, group-journal.ts) so Mercy can identify what happened and how to attempt recovery.",
+          "responsibilities": [
+            "Tracks individual action lifecycle states and associated snapshot IDs",
+            "Supports grouping related multi-step actions for group-level undo"
+          ]
+        },
+        {
+          "name": "Snapshots & Persistence",
+          "path": "packages/snapshots · packages/postgres",
+          "role": "State Capture",
+          "summary": "Captures and retrieves prior state required for restoration, backed by local snapshot storage (local-storage.ts) and optional PostgreSQL persistence.",
+          "responsibilities": [
+            "Preserves prior file or resource state before supported mutations run",
+            "Provides durable PostgreSQL-backed action history and metadata"
+          ]
+        },
+        {
+          "name": "Undo Engine",
+          "path": "packages/undo",
+          "role": "Recovery Engine",
+          "summary": "Uses the recorded action and captured snapshot (undo-engine.ts) to verify recovery preconditions, check for external conflicts, and coordinate state restoration.",
+          "responsibilities": [
+            "Prevents blind overwrites by surfacing missing snapshots or external changes",
+            "Records explicit undo outcomes and recovery failures in the journal"
+          ]
+        },
+        {
+          "name": "System Adapters",
+          "path": "packages/filesystem · postgres-adapter · custom-adapter",
+          "role": "Target Integrations",
+          "summary": "Translates Mercy's core contracts into concrete operations and restoration semantics against target systems.",
+          "responsibilities": [
+            "Filesystem adapter supports create, update, delete, rename, and move with conflict checks",
+            "Reference pattern for PostgreSQL and custom internal or external API adapters"
+          ]
+        },
+        {
+          "name": "SDK & Transports",
+          "path": "packages/sdk",
+          "role": "Client Abstraction",
+          "summary": "Exposes MercyClient over a pluggable MercyTransport contract with HttpTransport for remote API calls and LocalRuntimeTransport for in-process execution.",
+          "responsibilities": [
+            "Keeps application code independent of transport delivery details",
+            "Typed error handling via MercyHttpError"
+          ]
+        },
+        {
+          "name": "HTTP API & Auth Middleware",
+          "path": "apps/api",
+          "role": "API Surface",
+          "summary": "Hono-based HTTP server exposing action, group, dashboard, project, and API-key routes guarded by API-key, project-access, and Clerk auth middleware.",
+          "responsibilities": [
+            "Serves POST /projects/:projectId/actions, POST /actions/:id/undo, and GET /actions/:id",
+            "Enforces project scoping and server-side credential checks"
+          ]
+        },
+        {
+          "name": "Dashboard, CLI & MCP Server",
+          "path": "apps/dashboard · apps/cli · packages/mcp",
+          "role": "User & Agent Surfaces",
+          "summary": "Next.js + Clerk web dashboard (with Nextra docs), CLI tooling, and an early MCP stdio server exposing action, history, and group-undo tools.",
+          "responsibilities": [
+            "Dashboard provides minimal high-contrast action history and status views",
+            "MCP server exposes mercy_execute, mercy_undo, mercy_get_action, and group tools"
+          ]
+        }
       ]
     },
     "engineeringDecisions": [
