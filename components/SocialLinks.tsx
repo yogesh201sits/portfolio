@@ -1,4 +1,8 @@
+'use client';
+
+import { motion } from "framer-motion";
 import { ArrowUpRight, FileText } from "lucide-react";
+import { EASE_EDITORIAL } from "./HomeMotion";
 
 interface SocialItem {
   id: string;
@@ -68,21 +72,55 @@ const SOCIAL_LINKS: SocialItem[] = [
 
 export default function SocialLinks() {
   return (
-    <nav
+    <motion.nav
       aria-label="Social profiles"
+      initial="hidden"
+      animate="visible"
+      variants={{
+        hidden: {},
+        visible: {
+          transition: {
+            staggerChildren: 0.07,
+            delayChildren: 0.24,
+          },
+        },
+      }}
       className="flex w-full flex-col gap-3 md:w-auto md:min-w-[300px] lg:min-w-[340px]"
     >
-      <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#171717]/45">
+      <motion.span
+        variants={{
+          hidden: { opacity: 0, y: 10 },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.5, ease: EASE_EDITORIAL },
+          },
+        }}
+        className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#171717]/45"
+      >
         Profiles
-      </span>
+      </motion.span>
       <ul className="flex flex-col gap-2.5 sm:gap-3">
         {SOCIAL_LINKS.map((item) => (
-          <li key={item.id}>
-            <a
+          <motion.li
+            key={item.id}
+            variants={{
+              hidden: { opacity: 0, x: 18 },
+              visible: {
+                opacity: 1,
+                x: 0,
+                transition: { duration: 0.55, ease: EASE_EDITORIAL },
+              },
+            }}
+          >
+            <motion.a
               href={item.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between gap-4 rounded-2xl border border-[#171717]/12 bg-[#f0ece6]/75 px-4 py-3.5 text-[#171717] backdrop-blur-md transition-all duration-200 hover:border-[#fc8a7d] hover:bg-[#f0ece6]/95 sm:px-5 sm:py-4"
+              whileHover={{ x: 4 }}
+              whileTap={{ scale: 0.985 }}
+              transition={{ type: "spring", stiffness: 420, damping: 28 }}
+              className="group flex items-center justify-between gap-4 rounded-2xl border border-[#171717]/12 bg-[#f0ece6]/75 px-4 py-3.5 text-[#171717] backdrop-blur-md transition-colors duration-200 hover:border-[#fc8a7d] hover:bg-[#f0ece6]/95 sm:px-5 sm:py-4"
             >
               <span className="flex items-center gap-3.5 sm:gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#171717]/10 bg-[#171717]/[0.03] text-[#171717]/80 transition-colors duration-200 group-hover:border-[#fc8a7d]/40 group-hover:bg-[#fc8a7d]/15 group-hover:text-[#171717] sm:h-11 sm:w-11">
@@ -98,10 +136,10 @@ export default function SocialLinks() {
                 </span>
               </span>
               <ArrowUpRight className="h-4 w-4 shrink-0 text-[#171717]/40 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#fc8a7d] sm:h-5 sm:w-5" />
-            </a>
-          </li>
+            </motion.a>
+          </motion.li>
         ))}
       </ul>
-    </nav>
+    </motion.nav>
   );
 }

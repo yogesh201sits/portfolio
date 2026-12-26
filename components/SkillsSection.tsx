@@ -1,3 +1,4 @@
+import { FadeInView, StaggerGroup, StaggerItem } from './HomeMotion';
 import SkillCapsule3D, { type SkillSceneVariant } from './SkillCapsule3D';
 
 interface SkillGroup {
@@ -78,7 +79,7 @@ export default function SkillsSection() {
       className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-14 text-[#171717] sm:px-10 sm:py-20 lg:px-[6vw]"
     >
       {/* Top section marker */}
-      <div className="relative z-10 flex items-center justify-between">
+      <FadeInView y={10} duration={0.5} className="relative z-10 flex items-center justify-between">
         <h2
           id="skills-heading"
           className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45"
@@ -88,13 +89,19 @@ export default function SkillsSection() {
         <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
           STACK—{String(SKILL_GROUPS.length).padStart(2, '0')}
         </span>
-      </div>
+      </FadeInView>
 
       {/* Editorial skill rows */}
-      <div className="relative z-10 mx-auto mt-10 flex max-w-6xl flex-col divide-y divide-[#171717]/10 sm:mt-12">
+      <StaggerGroup
+        stagger={0.07}
+        delayChildren={0.05}
+        className="relative z-10 mx-auto mt-10 flex max-w-6xl flex-col divide-y divide-[#171717]/10 sm:mt-12"
+      >
         {SKILL_GROUPS.map((group) => (
-          <div
+          <StaggerItem
             key={group.index}
+            y={18}
+            duration={0.55}
             className="group flex flex-col items-center py-4 text-center first:pt-0 last:pb-0 sm:py-5"
           >
             <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45 sm:mb-2">
@@ -109,15 +116,19 @@ export default function SkillsSection() {
               />
               <SkillTokens items={group.right} />
             </div>
-          </div>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerGroup>
 
       {/* Bottom markers */}
-      <div className="relative z-10 mt-12 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:mt-14">
+      <FadeInView
+        y={10}
+        duration={0.5}
+        className="relative z-10 mt-12 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:mt-14"
+      >
         <span>02 / SKILLS</span>
         <span>YJ—002</span>
-      </div>
+      </FadeInView>
     </section>
   );
 }

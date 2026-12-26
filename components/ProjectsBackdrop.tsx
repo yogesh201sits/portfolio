@@ -1,3 +1,7 @@
+'use client';
+
+import { motion } from 'framer-motion';
+
 export default function ProjectsBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -84,17 +88,62 @@ export default function ProjectsBackdrop() {
         </defs>
 
         {/* --- Original lit coral sphere --- */}
-        <circle cx="520" cy="210" r="22" fill="url(#pb-orb-light)" filter="url(#pb-shadow-coral)" />
+        <motion.circle
+          cx="520"
+          cy="210"
+          r="22"
+          fill="url(#pb-orb-light)"
+          filter="url(#pb-shadow-coral)"
+          animate={{ y: [0, -10, 0] }}
+          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+        />
 
         {/* --- Minimal side lit 3D coral spheres --- */}
-        <circle cx="96" cy="215" r="32" fill="url(#pb-orb-light)" filter="url(#pb-shadow-coral)" />
-        <circle cx="78" cy="710" r="24" fill="url(#pb-orb-light)" filter="url(#pb-shadow-coral)" />
-        <circle cx="1348" cy="270" r="26" fill="url(#pb-orb-light)" filter="url(#pb-shadow-coral)" />
-        <circle cx="1320" cy="695" r="32" fill="url(#pb-orb-light)" filter="url(#pb-shadow-coral)" />
+        <motion.circle
+          cx="96"
+          cy="215"
+          r="32"
+          fill="url(#pb-orb-light)"
+          filter="url(#pb-shadow-coral)"
+          animate={{ y: [0, 12, 0] }}
+          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.circle
+          cx="78"
+          cy="710"
+          r="24"
+          fill="url(#pb-orb-light)"
+          filter="url(#pb-shadow-coral)"
+          animate={{ y: [0, -11, 0] }}
+          transition={{ duration: 7.2, delay: 0.6, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.circle
+          cx="1348"
+          cy="270"
+          r="26"
+          fill="url(#pb-orb-light)"
+          filter="url(#pb-shadow-coral)"
+          animate={{ y: [0, -9, 0] }}
+          transition={{ duration: 7.6, delay: 0.3, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.circle
+          cx="1320"
+          cy="695"
+          r="32"
+          fill="url(#pb-orb-light)"
+          filter="url(#pb-shadow-coral)"
+          animate={{ y: [0, 10, 0] }}
+          transition={{ duration: 8.5, delay: 1, repeat: Infinity, ease: 'easeInOut' }}
+        />
 
         {/* --- Shapes positioned behind the cards grid --- */}
         {/* Sculpted triangle behind center-top of cards */}
-        <g filter="url(#pb-shadow-coral)" transform="rotate(14 720 390)">
+        <motion.g
+          filter="url(#pb-shadow-coral)"
+          style={{ transformOrigin: '720px 390px' }}
+          animate={{ rotate: [14, 19, 14], y: [0, -8, 0] }}
+          transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+        >
           <polygon
             points="720,335 782,435 658,435"
             fill="url(#pb-coral-soft)"
@@ -103,10 +152,14 @@ export default function ProjectsBackdrop() {
             strokeWidth="1.5"
             strokeLinejoin="round"
           />
-        </g>
+        </motion.g>
 
         {/* Soft frosted circle behind center card */}
-        <g filter="url(#pb-shadow-coral)">
+        <motion.g
+          filter="url(#pb-shadow-coral)"
+          animate={{ y: [0, 8, 0] }}
+          transition={{ duration: 9.5, delay: 0.5, repeat: Infinity, ease: 'easeInOut' }}
+        >
           <circle
             cx="715"
             cy="575"
@@ -117,7 +170,7 @@ export default function ProjectsBackdrop() {
             strokeWidth="1.25"
           />
           <circle cx="688" cy="546" r="22" fill="#ffffff" fillOpacity="0.3" />
-        </g>
+        </motion.g>
       </svg>
     </div>
   );

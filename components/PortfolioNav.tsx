@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowUp } from 'lucide-react';
 import GooeyNav, { type GooeyNavItem } from './GooeyNav';
+import { EASE_EDITORIAL } from './HomeMotion';
 
 const SECTIONS = [
   { id: 'intro', label: 'Intro' },
@@ -93,7 +95,12 @@ export default function PortfolioNav() {
   const isMobileContact = isMobile && activeIndex === SECTIONS.length - 1;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-5 z-50 flex justify-center px-4">
+    <motion.div
+      initial={{ opacity: 0, y: -18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.65, delay: 0.15, ease: EASE_EDITORIAL }}
+      className="pointer-events-none fixed inset-x-0 top-5 z-50 flex justify-center px-4"
+    >
       <div className="relative flex items-center justify-center">
         <div
           className={`transition-all duration-300 ease-out ${
@@ -148,6 +155,6 @@ export default function PortfolioNav() {
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
