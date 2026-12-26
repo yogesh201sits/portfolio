@@ -14,7 +14,13 @@ import {
   Transform,
 } from 'ogl';
 
-export type SkillSceneVariant = 'languages' | 'frontend' | 'backend' | 'database' | 'genai';
+export type SkillSceneVariant =
+  | 'languages'
+  | 'frontend'
+  | 'backend'
+  | 'database'
+  | 'tools'
+  | 'genai';
 
 interface SkillCapsule3DProps {
   variant: SkillSceneVariant;
@@ -253,6 +259,37 @@ function buildSceneObjects(
           Math.sin(angle) * 0.75
         );
       });
+    };
+  }
+
+  if (variant === 'tools') {
+    const outerGear = new Mesh(gl, {
+      geometry: new Torus(gl, { radius: 0.72, tube: 0.14, radialSegments: 14, tubularSegments: 36 }),
+      program: makeProgram(gl, SLATE, CORAL, 0.06),
+    });
+    outerGear.position.set(-0.42, 0, 0);
+    outerGear.setParent(root);
+
+    const innerGear = new Mesh(gl, {
+      geometry: new Torus(gl, { radius: 0.52, tube: 0.12, radialSegments: 14, tubularSegments: 32 }),
+      program: makeProgram(gl, CORAL, CREAM, 0.08),
+    });
+    innerGear.position.set(0.45, 0.08, 0.15);
+    innerGear.setParent(root);
+
+    const coreBlock = new Mesh(gl, {
+      geometry: new Box(gl, { width: 0.44, height: 0.44, depth: 0.44 }),
+      program: makeProgram(gl, CREAM, CORAL, 0.08),
+    });
+    coreBlock.setParent(root);
+
+    return (t: number) => {
+      outerGear.rotation.x = 0.5 + t * 0.45;
+      outerGear.rotation.y = t * 0.65;
+      innerGear.rotation.x = -0.4 + t * 0.55;
+      innerGear.rotation.z = -t * 0.8;
+      coreBlock.rotation.x = t * 0.7;
+      coreBlock.rotation.y = t * 0.9;
     };
   }
 

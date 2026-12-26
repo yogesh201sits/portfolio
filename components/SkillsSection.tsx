@@ -26,19 +26,26 @@ const SKILL_GROUPS: SkillGroup[] = [
   {
     index: '03',
     category: 'BACKEND',
-    left: ['Node.js', 'Express'],
-    right: ['Hono'],
+    left: ['Node.js', 'Bun'],
+    right: ['Express', 'Hono'],
     variant: 'backend',
   },
   {
     index: '04',
-    category: 'DATABASE & TOOLS',
-    left: ['PostgreSQL', 'Redis'],
-    right: ['Git', 'Docker', 'Bun'],
+    category: 'DATABASES',
+    left: ['PostgreSQL', 'MongoDB'],
+    right: ['MySQL', 'Redis'],
     variant: 'database',
   },
   {
     index: '05',
+    category: 'TOOLS',
+    left: ['Git', 'GitHub'],
+    right: ['Docker', 'Bun'],
+    variant: 'tools',
+  },
+  {
+    index: '06',
     category: 'GEN AI',
     left: ['LangChain', 'LangGraph'],
     right: ['RAG', 'Agentic AI'],
@@ -68,7 +75,7 @@ export default function SkillsSection() {
     <section
       id="skills"
       aria-labelledby="skills-heading"
-      className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
+      className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-14 text-[#171717] sm:px-10 sm:py-20 lg:px-[6vw]"
     >
       {/* Top section marker */}
       <div className="relative z-10 flex items-center justify-between">
@@ -79,26 +86,26 @@ export default function SkillsSection() {
           02 / SKILLS
         </h2>
         <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
-          STACK—05
+          STACK—{String(SKILL_GROUPS.length).padStart(2, '0')}
         </span>
       </div>
 
       {/* Editorial skill rows */}
-      <div className="relative z-10 mx-auto mt-14 flex max-w-6xl flex-col divide-y divide-[#171717]/10 sm:mt-16">
+      <div className="relative z-10 mx-auto mt-10 flex max-w-6xl flex-col divide-y divide-[#171717]/10 sm:mt-12">
         {SKILL_GROUPS.map((group) => (
           <div
             key={group.index}
-            className="group flex flex-col items-center py-8 text-center first:pt-0 last:pb-0 sm:py-10"
+            className="group flex flex-col items-center py-4 text-center first:pt-0 last:pb-0 sm:py-5"
           >
-            <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45 sm:mb-4">
+            <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45 sm:mb-2">
               <span className="text-[#fc8a7d]">{group.index}</span> — {group.category}
             </div>
 
-            <div className="flex flex-col items-center justify-center gap-y-3 text-[clamp(1.4rem,3.3vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.04em] sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-3 lg:gap-x-6">
+            <div className="flex flex-col items-center justify-center gap-y-2 text-[clamp(1.2rem,2.2vw,2.15rem)] font-semibold leading-[1.1] tracking-[-0.035em] sm:flex-row sm:flex-wrap sm:gap-x-4 sm:gap-y-2 lg:gap-x-5">
               <SkillTokens items={group.left} />
               <SkillCapsule3D
                 variant={group.variant}
-                className="h-11 w-28 shrink-0 sm:h-14 sm:w-32 lg:h-[4.25rem] lg:w-40"
+                className="h-9 w-24 shrink-0 sm:h-11 sm:w-28 lg:h-12 lg:w-32"
               />
               <SkillTokens items={group.right} />
             </div>
@@ -107,7 +114,7 @@ export default function SkillsSection() {
       </div>
 
       {/* Bottom markers */}
-      <div className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
+      <div className="relative z-10 mt-12 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35 sm:mt-14">
         <span>02 / SKILLS</span>
         <span>YJ—002</span>
       </div>
