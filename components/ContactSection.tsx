@@ -2,7 +2,9 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Mail } from 'lucide-react';
+import { AmbientFloat, EASE_EDITORIAL, FadeInView } from './HomeMotion';
 
 const EMAIL = 'jamdadeyogesh40@gmail.com';
 
@@ -75,24 +77,40 @@ export default function ContactSection() {
           </defs>
 
           {/* Two glossy lit coral spheres */}
-          <circle cx="1295" cy="195" r="52" fill="url(#cnt-orb-light)" filter="url(#cnt-shadow-coral)" />
-          <circle cx="88" cy="535" r="46" fill="url(#cnt-orb-light)" filter="url(#cnt-shadow-coral)" />
+          <motion.circle
+            cx="1295"
+            cy="195"
+            r="52"
+            fill="url(#cnt-orb-light)"
+            filter="url(#cnt-shadow-coral)"
+            animate={{ y: [0, -12, 0] }}
+            transition={{ duration: 7.5, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.circle
+            cx="88"
+            cy="535"
+            r="46"
+            fill="url(#cnt-orb-light)"
+            filter="url(#cnt-shadow-coral)"
+            animate={{ y: [0, 12, 0] }}
+            transition={{ duration: 8.5, delay: 0.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
         </svg>
       </div>
 
       {/* Top section marker */}
-      <div className="relative z-10 flex items-center justify-between">
+      <FadeInView y={10} duration={0.5} className="relative z-10 flex items-center justify-between">
         <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
           05 / CONTACT
         </span>
         <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
           GET IN TOUCH
         </span>
-      </div>
+      </FadeInView>
 
       {/* Main content */}
       <div className="relative z-10 mx-auto mt-12 flex max-w-6xl flex-col items-start gap-10 sm:mt-16 md:flex-row md:items-center md:gap-20 lg:gap-28">
-        <div>
+        <FadeInView y={22} duration={0.65}>
           <h2
             id="contact-heading"
             className="text-[clamp(2.25rem,4.5vw,4rem)] font-semibold leading-[0.95] tracking-[-0.045em] text-[#171717]"
@@ -104,51 +122,84 @@ export default function ContactSection() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a
+            <motion.a
               href={`mailto:${EMAIL}`}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 450, damping: 28 }}
               className="inline-flex items-center gap-2.5 rounded-full bg-[#171717] px-5 py-3 text-sm font-medium text-[#f0ece6] transition-colors duration-200 hover:bg-[#fc8a7d] hover:text-[#171717]"
             >
               <Mail aria-hidden="true" className="h-4 w-4" />
               <span>{EMAIL}</span>
-            </a>
+            </motion.a>
 
-            <button
+            <motion.button
               type="button"
               onClick={handleCopyEmail}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#171717]/15 bg-[#f5f2ed] px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#171717]/80 transition-colors duration-200 hover:border-[#fc8a7d] hover:text-[#171717]"
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+              className="inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-full border border-[#171717]/15 bg-[#f5f2ed] px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#171717]/80 transition-colors duration-200 hover:border-[#fc8a7d] hover:text-[#171717]"
             >
-              {copied ? (
-                <>
-                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#fc8a7d]" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Copy email</span>
-                </>
-              )}
-            </button>
+              <AnimatePresence mode="wait" initial={false}>
+                {copied ? (
+                  <motion.span
+                    key="copied"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
+                    className="inline-flex items-center gap-2"
+                  >
+                    <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#fc8a7d]" />
+                    <span>Copied</span>
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="copy"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
+                    className="inline-flex items-center gap-2"
+                  >
+                    <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Copy email</span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
           </div>
-        </div>
+        </FadeInView>
 
-        <div className="shrink-0 self-center md:self-auto">
-          <Image
-            src="/contact-avatar.png"
-            alt="Pixel art illustration of Yogesh Jamdade waving"
-            width={302}
-            height={485}
-            className="h-auto w-40 select-none sm:w-48 md:w-52"
-            style={{ imageRendering: 'pixelated' }}
-          />
-        </div>
+        <FadeInView y={28} delay={0.14} duration={0.75} className="shrink-0 self-center md:self-auto">
+          <AmbientFloat distance={7} duration={4.8}>
+            <motion.div
+              whileHover={{ rotate: -2, scale: 1.03 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+            >
+              <Image
+                src="/contact-avatar.png"
+                alt="Pixel art illustration of Yogesh Jamdade waving"
+                width={302}
+                height={485}
+                className="h-auto w-40 select-none sm:w-48 md:w-52"
+                style={{ imageRendering: 'pixelated' }}
+              />
+            </motion.div>
+          </AmbientFloat>
+        </FadeInView>
       </div>
 
       {/* Bottom markers */}
-      <div className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
+      <FadeInView
+        y={10}
+        duration={0.5}
+        className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35"
+      >
         <span>05 / CONTACT</span>
         <span>YJ—005</span>
-      </div>
+      </FadeInView>
     </section>
   );
 }
