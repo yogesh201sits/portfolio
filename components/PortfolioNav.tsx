@@ -119,7 +119,8 @@ export default function PortfolioNav() {
             timeVariance={300}
             gooeyness={0.5}
             wobble={0.5}
-            hoverEffect={true}
+            hoverEffect={!isMobile}
+            disableWebGL={isMobile}
           />
         </div>
 

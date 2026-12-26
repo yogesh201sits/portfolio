@@ -42,6 +42,7 @@ interface GooeyNavProps {
   gooeyness?: number;
   wobble?: number;
   hoverEffect?: boolean;
+  disableWebGL?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -316,6 +317,7 @@ const GooeyNav = ({
   gooeyness = 0.5,
   wobble = 0.5,
   hoverEffect = true,
+  disableWebGL = false,
   className = '',
   style
 }: GooeyNavProps) => {
@@ -367,28 +369,33 @@ const GooeyNav = ({
     if (!stage || !canvas || !list || !overlay || !fallback) return;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+    const gl = disableWebGL
+      ? null
+      : canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
     const pipeline = gl ? build(gl) : null;
-    let contextLost = !gl || !pipeline || gl.isContextLost();
+    let contextLost = disableWebGL || !gl || !pipeline || gl.isContextLost();
     fallback.style.display = contextLost ? 'block' : 'none';
     canvas.style.display = contextLost ? 'none' : 'block';
+
+    const syncFallback = (clipPath: string, hasShape: boolean) => {
+      fallback.style.width = '100%';
+      fallback.style.height = '100%';
+      fallback.style.transform = 'none';
+      fallback.style.borderRadius = '0';
+      fallback.style.clipPath = clipPath;
+      fallback.style.opacity = hasShape ? '1' : '0';
+    };
 
     const onContextLost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
       fallback.style.display = 'block';
       canvas.style.display = 'none';
-      const box = shape(target, 1);
-      if (box) {
-        fallback.style.transform = `translate(${box.x.toFixed(2)}px, ${box.y.toFixed(2)}px)`;
-        fallback.style.width = `${box.w}px`;
-        fallback.style.height = `${box.h}px`;
-      }
-      fallback.style.opacity = box ? '1' : '0';
+      syncFallback(overlay.style.clipPath || 'none', Boolean(overlay.style.clipPath));
     };
 
     const onContextRestored = () => {
-      setGeneration(value => value + 1);
+      if (!disableWebGL) setGeneration(value => value + 1);
     };
 
     canvas.addEventListener('webglcontextlost', onContextLost);
@@ -585,12 +592,10 @@ const GooeyNav = ({
       }
 
       const settledPill = boxes.length === 1 && !blobs.length;
-      if (settledPill) {
-        const box = boxes[0];
-        overlay.style.clipPath = `path('${pillPath(box.cx - box.hw, box.cy - box.hh, box.hw * 2, box.hh * 2)}')`;
-      } else {
-        overlay.style.clipPath = `path('${trace(boxes, blobs, smooth) || 'M0,0Z'}')`;
-      }
+      const clipPath = settledPill
+        ? `path('${pillPath(boxes[0].cx - boxes[0].hw, boxes[0].cy - boxes[0].hh, boxes[0].hw * 2, boxes[0].hh * 2)}')`
+        : `path('${trace(boxes, blobs, smooth) || 'M0,0Z'}')`;
+      overlay.style.clipPath = clipPath;
       overlay.style.visibility = 'visible';
 
       if (!pipeline || !gl || contextLost || gl.isContextLost()) {
@@ -599,13 +604,7 @@ const GooeyNav = ({
           fallback.style.display = 'block';
           canvas.style.display = 'none';
         }
-        const box = shape(target, 1);
-        if (box) {
-          fallback.style.transform = `translate(${box.x.toFixed(2)}px, ${box.y.toFixed(2)}px)`;
-          fallback.style.width = `${box.w}px`;
-          fallback.style.height = `${box.h}px`;
-        }
-        fallback.style.opacity = box ? '1' : '0';
+        syncFallback(clipPath, boxes.length > 0 || blobs.length > 0);
         return;
       }
 
@@ -867,7 +866,7 @@ const GooeyNav = ({
       }
       engineRef.current = null;
     };
-  }, [items.length, generation]);
+  }, [items.length, generation, disableWebGL]);
 
   useEffect(() => {
     engineRef.current?.go(current);
