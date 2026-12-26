@@ -52,19 +52,37 @@ export default function PortfolioNav() {
       setActiveIndex(nextIndex);
     };
 
+    const clearScrollLock = () => {
+      lockUntilRef.current = 0;
+    };
+
+    const onScrollEnd = () => {
+      if (lockUntilRef.current > 0) {
+        lockUntilRef.current = 0;
+        updateActiveFromScroll();
+      }
+    };
+
     updateActiveFromScroll();
     window.addEventListener('scroll', updateActiveFromScroll, { passive: true });
+    window.addEventListener('scrollend', onScrollEnd, { passive: true });
     window.addEventListener('resize', updateActiveFromScroll, { passive: true });
+    window.addEventListener('wheel', clearScrollLock, { passive: true });
+    window.addEventListener('touchstart', clearScrollLock, { passive: true });
 
     return () => {
       window.removeEventListener('scroll', updateActiveFromScroll);
+      window.removeEventListener('scrollend', onScrollEnd);
       window.removeEventListener('resize', updateActiveFromScroll);
+      window.removeEventListener('wheel', clearScrollLock);
+      window.removeEventListener('touchstart', clearScrollLock);
     };
   }, []);
 
   const handleChange = (index: number) => {
+    const distance = Math.abs(index - activeIndex);
     setActiveIndex(index);
-    lockUntilRef.current = performance.now() + 750;
+    lockUntilRef.current = performance.now() + Math.max(900, distance * 400);
 
     const target = document.getElementById(SECTIONS[index].id);
     if (target) {

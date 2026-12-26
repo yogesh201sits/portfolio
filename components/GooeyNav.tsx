@@ -320,6 +320,7 @@ const GooeyNav = ({
   style
 }: GooeyNavProps) => {
   const [innerIndex, setInnerIndex] = useState(initialActiveIndex);
+  const [generation, setGeneration] = useState(0);
   const current = Math.min(Math.max(0, activeIndex ?? innerIndex), Math.max(0, items.length - 1));
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -368,8 +369,30 @@ const GooeyNav = ({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
     const pipeline = gl ? build(gl) : null;
-    fallback.style.display = pipeline ? 'none' : 'block';
-    canvas.style.display = pipeline ? 'block' : 'none';
+    let contextLost = !gl || !pipeline || gl.isContextLost();
+    fallback.style.display = contextLost ? 'block' : 'none';
+    canvas.style.display = contextLost ? 'none' : 'block';
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      fallback.style.display = 'block';
+      canvas.style.display = 'none';
+      const box = shape(target, 1);
+      if (box) {
+        fallback.style.transform = `translate(${box.x.toFixed(2)}px, ${box.y.toFixed(2)}px)`;
+        fallback.style.width = `${box.w}px`;
+        fallback.style.height = `${box.h}px`;
+      }
+      fallback.style.opacity = box ? '1' : '0';
+    };
+
+    const onContextRestored = () => {
+      setGeneration(value => value + 1);
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     const view = { width: 0, height: 0 };
     let rects: Rect[] = [];
@@ -570,7 +593,12 @@ const GooeyNav = ({
       }
       overlay.style.visibility = 'visible';
 
-      if (!pipeline || !gl) {
+      if (!pipeline || !gl || contextLost || gl.isContextLost()) {
+        if (!contextLost && gl?.isContextLost()) {
+          contextLost = true;
+          fallback.style.display = 'block';
+          canvas.style.display = 'none';
+        }
         const box = shape(target, 1);
         if (box) {
           fallback.style.transform = `translate(${box.x.toFixed(2)}px, ${box.y.toFixed(2)}px)`;
@@ -831,13 +859,15 @@ const GooeyNav = ({
       resizeObserver.disconnect();
       list.removeEventListener('pointerover', onOver);
       list.removeEventListener('pointerleave', onLeave);
-      if (gl && pipeline) {
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      if (gl && pipeline && !gl.isContextLost()) {
         gl.deleteBuffer(pipeline.buffer);
         gl.deleteProgram(pipeline.program);
       }
       engineRef.current = null;
     };
-  }, [items.length]);
+  }, [items.length, generation]);
 
   useEffect(() => {
     engineRef.current?.go(current);
