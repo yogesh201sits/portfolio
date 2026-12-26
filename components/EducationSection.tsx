@@ -50,15 +50,84 @@ export default function EducationSection() {
       aria-labelledby="education-heading"
       className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
     >
-      {/* Background non-interactive solid circle shapes */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-10 top-44 z-0 h-40 w-40 rounded-full bg-[#fc8a7d]/30 sm:right-6 sm:top-52 sm:h-52 sm:w-52 lg:right-[6vw] lg:top-56 lg:h-60 lg:w-60"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-8 bottom-8 z-0 h-32 w-32 rounded-full bg-[#171717]/[0.07] sm:left-6 sm:bottom-12 sm:h-44 sm:w-44 lg:left-[5vw] lg:h-52 lg:w-52"
-      />
+      {/* Background lighting & sculpted coral spheres */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        {/* Soft ambient radial glows */}
+        <div
+          className="absolute -right-24 top-1/4 h-[420px] w-[420px] rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(252, 138, 125, 0.28) 0%, rgba(255, 210, 202, 0.12) 48%, rgba(252, 138, 125, 0) 72%)',
+          }}
+        />
+        <div
+          className="absolute -bottom-24 -left-24 h-[380px] w-[380px] rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(23, 23, 23, 0.08) 0%, rgba(23, 23, 23, 0) 70%)',
+          }}
+        />
+
+        <svg
+          className="absolute inset-0 h-full w-full"
+          viewBox="0 0 1440 760"
+          fill="none"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <defs>
+            <radialGradient id="edu-orb-light" cx="30%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#fffaf8" stopOpacity="1" />
+              <stop offset="22%" stopColor="#ffd2ca" stopOpacity="0.96" />
+              <stop offset="58%" stopColor="#fc9588" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#e4786b" stopOpacity="0.68" />
+            </radialGradient>
+
+            <linearGradient id="edu-coral-soft" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fff7f4" stopOpacity="0.72" />
+              <stop offset="50%" stopColor="#fc8a7d" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#d9584a" stopOpacity="0.14" />
+            </linearGradient>
+
+            <linearGradient id="edu-ring-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
+              <stop offset="45%" stopColor="#fc8a7d" stopOpacity="0.58" />
+              <stop offset="100%" stopColor="#e06b5e" stopOpacity="0.2" />
+            </linearGradient>
+
+            <filter id="edu-shadow-coral" x="-35%" y="-35%" width="170%" height="170%">
+              <feDropShadow dx="0" dy="16" stdDeviation="18" floodColor="#d9584a" floodOpacity="0.22" />
+            </filter>
+          </defs>
+
+          {/* Right-side glowing coral sphere & delicate orbital arc */}
+          <circle cx="1310" cy="300" r="78" fill="url(#edu-orb-light)" filter="url(#edu-shadow-coral)" />
+          <circle
+            cx="1310"
+            cy="300"
+            r="116"
+            stroke="url(#edu-ring-stroke)"
+            strokeWidth="1.5"
+            strokeDasharray="6 7"
+          />
+
+          {/* Subtle triangle accent near top-right */}
+          <g filter="url(#edu-shadow-coral)" transform="rotate(-14 1140 165)">
+            <polygon
+              points="1140,126 1184,198 1096,198"
+              fill="url(#edu-coral-soft)"
+              stroke="#ffffff"
+              strokeOpacity="0.65"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </g>
+
+          {/* Left-side lit spheres */}
+          <circle cx="96" cy="590" r="56" fill="url(#edu-orb-light)" filter="url(#edu-shadow-coral)" />
+          <circle cx="176" cy="648" r="18" fill="url(#edu-orb-light)" filter="url(#edu-shadow-coral)" />
+          <circle cx="122" cy="180" r="20" fill="url(#edu-orb-light)" filter="url(#edu-shadow-coral)" />
+        </svg>
+      </div>
 
       {/* Top section marker */}
       <div className="relative z-10 flex items-center justify-between">

@@ -691,7 +691,6 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     gl.deleteBuffer(buffer);
     gl.deleteVertexArray(vao);
     for (const item of [captureProgram, blurProgram, plateProgram]) gl.deleteProgram(item.program);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
   };
 
   return { upload, renderEnv, renderPlate, dispose };

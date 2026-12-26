@@ -3,7 +3,6 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { Check, Copy, Mail } from 'lucide-react';
-import NeonGlyphs from './NeonGlyphs';
 
 const EMAIL = 'jamdadeyogesh40@gmail.com';
 
@@ -26,28 +25,59 @@ export default function ContactSection() {
       aria-labelledby="contact-heading"
       className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
     >
-      {/* Background NeonGlyphs */}
-      <div className="pointer-events-none absolute inset-0">
-        <NeonGlyphs
-          colors={['#fc8a7d', '#171717', '#e06b5e', '#404040', '#d97b6f']}
-          cellSize={16}
-          depth={12}
-          tilt={25}
-          turn={0}
-          perspective={60}
-          sway={0.5}
-          density={0.1}
-          speed={0.15}
-          trails={0.25}
-          glow={0.75}
-          scramble={0.5}
-          fade={0.75}
-          aberration={0.5}
-          opacity={0.45}
-          lightMode={true}
-          mouseInteraction={true}
-          burstOnClick={true}
+      {/* Ambient lighting & sculpted coral spheres */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        {/* Soft ambient gradients */}
+        <div
+          className="absolute -right-28 -top-28 h-[460px] w-[460px] rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(252, 138, 125, 0.3) 0%, rgba(255, 210, 202, 0.14) 48%, rgba(252, 138, 125, 0) 72%)',
+          }}
         />
+        <div
+          className="absolute -bottom-32 -left-24 h-[400px] w-[400px] rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(23, 23, 23, 0.08) 0%, rgba(23, 23, 23, 0) 70%)',
+          }}
+        />
+
+        <svg
+          className="absolute inset-0 h-full w-full"
+          viewBox="0 0 1440 700"
+          fill="none"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <defs>
+            <radialGradient id="cnt-orb-light" cx="30%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#fffaf8" stopOpacity="1" />
+              <stop offset="22%" stopColor="#ffd2ca" stopOpacity="0.96" />
+              <stop offset="58%" stopColor="#fc9588" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#e4786b" stopOpacity="0.68" />
+            </radialGradient>
+
+            <linearGradient id="cnt-coral-soft" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fff7f4" stopOpacity="0.72" />
+              <stop offset="50%" stopColor="#fc8a7d" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#d9584a" stopOpacity="0.14" />
+            </linearGradient>
+
+            <linearGradient id="cnt-ring-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
+              <stop offset="45%" stopColor="#fc8a7d" stopOpacity="0.58" />
+              <stop offset="100%" stopColor="#e06b5e" stopOpacity="0.2" />
+            </linearGradient>
+
+            <filter id="cnt-shadow-coral" x="-35%" y="-35%" width="170%" height="170%">
+              <feDropShadow dx="0" dy="16" stdDeviation="18" floodColor="#d9584a" floodOpacity="0.22" />
+            </filter>
+          </defs>
+
+          {/* Two glossy lit coral spheres */}
+          <circle cx="1295" cy="195" r="52" fill="url(#cnt-orb-light)" filter="url(#cnt-shadow-coral)" />
+          <circle cx="88" cy="535" r="46" fill="url(#cnt-orb-light)" filter="url(#cnt-shadow-coral)" />
+        </svg>
       </div>
 
       {/* Top section marker */}
