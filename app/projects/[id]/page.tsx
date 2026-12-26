@@ -3,12 +3,11 @@ import type { Metadata } from 'next';
 import { IBM_Plex_Mono } from 'next/font/google';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Layers, Cpu, Wrench, Target } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Layers, Cpu, Wrench, Target, LayoutGrid } from 'lucide-react';
 import ArchitectureComponents from '@/components/ArchitectureComponents';
 import MermaidDiagram from '@/components/MermaidDiagram';
 import ProjectLogo from '@/components/ProjectLogo';
 import {
-  getAdjacentProjects,
   getAllProjects,
   getProjectById,
 } from '@/lib/projects';
@@ -63,9 +62,16 @@ export default function ProjectPage({
             <span>Back to Work</span>
           </Link>
 
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/40">
-            YJ—WORK
-          </span>
+          <Link
+            href="/projects"
+            className="group inline-flex items-center gap-2 rounded-full border border-[#171717]/12 bg-white/55 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#171717]/75 transition-all duration-200 hover:border-[#fc8a7d]/50 hover:bg-white/85 hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc8a7d] focus-visible:ring-offset-2"
+          >
+            <LayoutGrid
+              aria-hidden="true"
+              className="h-3.5 w-3.5 text-[#fc8a7d]"
+            />
+            <span>All Projects</span>
+          </Link>
         </div>
       </header>
 
@@ -87,8 +93,6 @@ async function ProjectDetails({
   if (!project) {
     notFound();
   }
-
-  const { previous, next } = getAdjacentProjects(project.id);
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-14 sm:px-10 sm:py-20 lg:px-0">
@@ -133,6 +137,14 @@ async function ProjectDetails({
                 rel="noopener noreferrer"
                 className="group inline-flex items-center gap-2 rounded-full bg-[#171717] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#f0ece6] transition-colors hover:bg-[#171717]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc8a7d] focus-visible:ring-offset-2"
               >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0"
+                >
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                </svg>
                 <span>View on GitHub</span>
                 <ArrowUpRight
                   aria-hidden="true"
@@ -330,62 +342,7 @@ async function ProjectDetails({
         </div>
       </section>
 
-      <nav
-        aria-label="Project navigation"
-        className="mt-6 grid grid-cols-1 gap-4 border-t border-[#171717]/10 pt-10 sm:grid-cols-2"
-      >
-        {previous ? (
-          <Link
-            href={`/projects/${previous.id}`}
-            className="group flex items-center justify-between rounded-2xl border border-[#171717]/10 bg-white/50 p-5 transition-colors hover:border-[#171717]/25 hover:bg-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc8a7d]"
-          >
-            <div className="flex items-center gap-3">
-              <ArrowLeft
-                aria-hidden="true"
-                className="h-4 w-4 text-[#171717]/50 transition-transform duration-200 group-hover:-translate-x-0.5 group-hover:text-[#171717]"
-              />
-              <div>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-[#171717]/45">
-                  Previous
-                </span>
-                <span className="mt-0.5 block text-base font-semibold tracking-[-0.02em] text-[#171717]">
-                  {previous.name}
-                </span>
-              </div>
-            </div>
-            <ProjectLogo projectId={previous.id} size={32} />
-          </Link>
-        ) : (
-          <div />
-        )}
-
-        {next ? (
-          <Link
-            href={`/projects/${next.id}`}
-            className="group flex items-center justify-between rounded-2xl border border-[#171717]/10 bg-white/50 p-5 transition-colors hover:border-[#171717]/25 hover:bg-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc8a7d]"
-          >
-            <ProjectLogo projectId={next.id} size={32} />
-            <div className="flex items-center gap-3 text-right">
-              <div>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-[#171717]/45">
-                  Next
-                </span>
-                <span className="mt-0.5 block text-base font-semibold tracking-[-0.02em] text-[#171717]">
-                  {next.name}
-                </span>
-              </div>
-              <ArrowRight
-                aria-hidden="true"
-                className="h-4 w-4 text-[#171717]/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#171717]"
-              />
-            </div>
-          </Link>
-        ) : (
-          <div />
-        )}
-      </nav>
-
-      <div className="mt-16 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
+      <div className="mt-16 flex items-center justify-between border-t border-[#171717]/10 pt-8 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
         <span>
           {project.number} / {project.name.toUpperCase()}
         </span>
