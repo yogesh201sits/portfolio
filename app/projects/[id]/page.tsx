@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowUpRight, Layers, Cpu, Wrench, Target, LayoutGrid } from
 import ArchitectureComponents from '@/components/ArchitectureComponents';
 import MermaidDiagram from '@/components/MermaidDiagram';
 import ProjectLogo from '@/components/ProjectLogo';
+import TechnicalNotes from '@/components/TechnicalNotes';
 import {
   getAllProjects,
   getProjectById,
@@ -341,6 +342,10 @@ async function ProjectDetails({
           ))}
         </div>
       </section>
+
+      {project.technicalNotes && project.technicalNotes.length > 0 && (
+        <TechnicalNotes notes={project.technicalNotes} />
+      )}
 
       <div className="mt-16 flex items-center justify-between border-t border-[#171717]/10 pt-8 font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
         <span>

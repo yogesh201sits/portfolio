@@ -22,12 +22,17 @@ I build systems around **AI**, **infrastructure**, and **developer tools** — f
 
 | # | Project | Category | Description | Stack |
 | --- | --- | --- | --- | --- |
-| 01 | [Mercy](https://github.com/yogesh201sits/mercy) | AI Infrastructure | Universal undo and recovery infrastructure for AI agent actions. | TypeScript, Bun, PostgreSQL |
-| 02 | [Terrax](https://github.com/yogesh201sits/terrax) | AI Observability | An observability platform for tracing and monitoring AI agent execution. | TypeScript, OpenTelemetry, AI Agents |
-| 03 | [Orbit](https://github.com/yogesh201sits/orbit) | Workflow Infrastructure | A self-hostable durable execution engine for reliable background workflows. | Bun, TypeScript, PostgreSQL |
-| 04 | [Persista](https://github.com/yogesh201sits/persista) | AI Infrastructure | AI memory infrastructure. | TypeScript, AI |
-| 05 | [Obsidia](https://github.com/yogesh201sits/Obsidia) | Productivity | A Notion-inspired workspace for notes with real-time synchronization. | Web Development, Real-time Sync |
-| 06 | [EndpointX](https://github.com/yogesh201sits/endpointX) | AI Infrastructure | AI-powered system that generates and runs complete backend APIs from natural language prompts in isolated E2B sandboxes. | TypeScript, E2B, AI Agents |
+| 01 | [Mercy](https://github.com/yogesh201sits/mercy) | AI Infrastructure | Undo and recovery infrastructure that makes AI-agent actions reversible — because "my bad" isn't a rollback strategy. | TypeScript, Bun, Next.js, PostgreSQL, Hono, MCP |
+| 02 | [Terrax](https://github.com/yogesh201sits/terrax) | AI Observability | An OpenTelemetry-native AI agent observability and distributed tracing platform for LLM workflows, LangGraph pipelines, and automated error fingerprinting. | TypeScript, Python, Bun, Hono, Next.js, PostgreSQL, Prisma, OpenTelemetry |
+| 03 | [Orbit](https://github.com/yogesh201sits/Orbit) | Workflow Infrastructure | A modular, durable execution platform built with Bun, TypeScript, and PostgreSQL that separates the Control Plane from developer-hosted workers so workflows survive crashes, restarts, and distributed failures. | Bun, TypeScript, PostgreSQL, Prisma, Hono, Zod, Next.js, Clerk |
+| 04 | [Persista](https://github.com/yogesh201sits/persista) | AI Infrastructure | A modular, provider-agnostic memory infrastructure for AI applications combining semantic vector memory, knowledge graphs, and hybrid retrieval with Reciprocal Rank Fusion. | TypeScript, Bun, PostgreSQL, Qdrant, Neo4j, Groq, Hugging Face, MCP |
+| 05 | [Obsidia](https://github.com/yogesh201sits/Obsidia) | Productivity | A collaborative, realtime notes app built with Next.js App Router, Convex, and an Edgestore-backed file upload service. | Next.js, React, Tailwind CSS, Zustand, Convex, Edgestore |
+| 06 | [EndpointX](https://github.com/yogesh201sits/endpointX) | AI Infrastructure | AI-powered backend generator that converts natural language prompts into complete, live API backends running in isolated E2B sandboxes with an interactive API Playground. | Node.js, React, Tailwind CSS, LangChain, Groq, E2B |
+| 07 | [DeltaCode](https://github.com/yogesh201sits/DeltaCode) | AI Coding Agent | An open-source AI coding agent with a terminal user interface that reads, searches, edits, automates browsers, and executes commands directly inside your project. | Bun, TypeScript, OpenTUI, Hono, Playwright, Clerk, Groq, Firecrawl, Seltz, Composio |
+| 08 | [Rill](https://github.com/yogesh201sits/rill) | AI Infrastructure | A production-oriented real-time streaming engine for LLM-style incremental output over SSE that separates generation, buffering, lifecycle management, and transport. | Bun, TypeScript, Hono, SSE, Web Streams API, Zod |
+| 09 | [StreamLog](https://github.com/yogesh201sits/streamlog) | Workflow Infrastructure | A Kafka-powered, event-driven log ingestion and processing pipeline built with Bun, TypeScript, and Hono that decouples ingestion from asynchronous processing. | Bun, TypeScript, Hono, Apache Kafka, KafkaJS, Docker |
+| 10 | [Nova](https://github.com/yogesh201sits/nova) | AI Infrastructure | An AI-powered incident triage platform that analyzes operational alerts, classifies severity, recommends a responsible team, and evaluates urgency using Cloudflare Clef AI and LangChain's RunnableLambda. | TypeScript, Bun, Hono, Zod, Next.js, LangChain, Cloudflare Clef |
+| 11 | [Structured Output Parser](https://github.com/yogesh201sits/structured-output-parser) | AI Infrastructure | A lightweight, provider-agnostic TypeScript library that generates JSON Schema format instructions from Zod schemas, extracts JSON from LLM responses, parses it, and validates typed results. | TypeScript, Bun, Zod, JSON Schema |
 
 ---
 

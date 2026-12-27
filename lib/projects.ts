@@ -27,6 +27,15 @@ export interface EngineeringDecision {
   rationale: string;
 }
 
+export interface TechnicalNote {
+  id: string;
+  title: string;
+  tag?: string;
+  readingTime?: string;
+  summary: string;
+  content: string;
+}
+
 export interface Project {
   id: string;
   number: string;
@@ -41,29 +50,32 @@ export interface Project {
   highlights: string[];
   architecture?: ProjectArchitecture;
   engineeringDecisions: EngineeringDecision[];
+  technicalNotes?: TechnicalNote[];
+  hidden?: boolean;
 }
 
 const projects: Project[] = projectsData as Project[];
 
 export function getAllProjects(): Project[] {
-  return projects;
+  return projects.filter((project) => !project.hidden);
 }
 
 export function getProjectById(id: string): Project | undefined {
-  return projects.find((project) => project.id === id);
+  return projects.find((project) => project.id === id && !project.hidden);
 }
 
 export function getAdjacentProjects(id: string): {
   previous: Project | null;
   next: Project | null;
 } {
-  const index = projects.findIndex((project) => project.id === id);
+  const visible = getAllProjects();
+  const index = visible.findIndex((project) => project.id === id);
   if (index === -1) {
     return { previous: null, next: null };
   }
 
   return {
-    previous: index > 0 ? projects[index - 1] : null,
-    next: index < projects.length - 1 ? projects[index + 1] : null,
+    previous: index > 0 ? visible[index - 1] : null,
+    next: index < visible.length - 1 ? visible[index + 1] : null,
   };
 }

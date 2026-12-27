@@ -445,6 +445,16 @@
         "decision": "Scoped event sequence allocation, run revisions, job leases, workflow activation, and outbox writes inside transaction-aware Prisma 7 repository paths, with soft deletion for tenants and workflows.",
         "rationale": "Guarantees atomic consistency between workflow state transitions and emitted events while isolating permanent retention cleanup from live execution paths."
       }
+    ],
+    "technicalNotes": [
+      {
+        "id": "monotonic-fencing-tokens",
+        "title": "Monotonic Fencing Tokens: Stopping Zombie Workers From Overwriting Recovered Jobs",
+        "tag": "Concurrency & Recovery",
+        "readingTime": "4 min read",
+        "summary": "How Orbit prevents a stalled worker whose lease expired from overwriting recovered job state in PostgreSQL — without etcd or ZooKeeper.",
+        "content": "When a distributed worker picks up a job, the database gives it a temporary **lease**. If the worker crashes, the lease expires and another worker takes over.\n\nThe harder failure mode isn't a clean crash—it's a **zombie worker**.\n\nWorker A claims a job, stalls past its 30-second lease (GC pause, saturated event loop, network partition), and appears dead. The recovery loop reassigns the job to Worker B, which finishes it. Then Worker A wakes up, oblivious, and writes `COMPLETED` or `FAILED` right over Worker B's state.\n\nHere is how Orbit prevents that in PostgreSQL without bringing in an external consensus layer like etcd or ZooKeeper.\n\n---\n\n## Why checking `lease_owner` isn't enough\n\nThe obvious fix is to guard mutations with ownership:\n\n```sql\nUPDATE jobs\nSET status = 'completed'\nWHERE id = $1\n  AND status = 'running'\n  AND lease_owner = $2;\n```\n\nThat closes the simplest race, but it still fails in two cases:\n\n1. **Same-worker re-claim (ABA):** If Worker A loses its lease, recovers, and re-claims the *same* job, the old in-flight execution still matches `lease_owner = Worker A`.\n2. **Stale read-then-write:** If ownership is verified in one query and status is updated in another, lease recovery can slip between the two statements.\n\nThe fix is a **monotonic fencing token**—a `BIGINT` (`fencing_token`, default `0`) stored on every row in `jobs`—that strictly increases on every claim and every lease recovery, and is enforced inside the same `UPDATE` statement as every mutation.\n\n---\n\n## The lifecycle of a fencing token in Orbit\n\n### 1. Atomic claim bumps the token\n\nIn [job.repository.ts](https://github.com/yogesh201sits/Orbit/blob/main/packages/storage/src/repositories/job.repository.ts#L143-L169), `PrismaJobRepository.dequeue()` claims one eligible row using `FOR UPDATE SKIP LOCKED` and increments `fencing_token` in the same statement:\n\n```sql\nUPDATE jobs\nSET status = 'running',\n    started_at = NOW(),\n    lease_owner = $workerId::uuid,\n    lease_expires_at = NOW() + $leaseDurationMs * INTERVAL '1 millisecond',\n    fencing_token = fencing_token + 1,\n    claimed_at = NOW(),\n    updated_at = NOW()\nWHERE id = (\n  SELECT id FROM jobs\n  WHERE tenant_id = $tenantId::uuid\n    AND queue = ANY($queues)\n    AND status = 'pending'\n    AND scheduled_at <= NOW()\n    AND EXISTS (\n      SELECT 1 FROM workers\n      WHERE id = $workerId::uuid\n        AND tenant_id = $tenantId::uuid\n        AND status = 'active'\n        AND queue = ANY(queues)\n    )\n  ORDER BY priority DESC, scheduled_at ASC, created_at ASC\n  LIMIT 1\n  FOR UPDATE SKIP LOCKED\n)\nRETURNING ...;\n```\n\nThat single `UPDATE` also verifies the worker is still `active` and subscribed to the job's queue, and writes a `job.claimed` outbox event inside the same transaction.\n\n### 2. Recovery also bumps the token\n\nWhen a lease expires, [PrismaJobRepository.recoverExpiredLeases()](https://github.com/yogesh201sits/Orbit/blob/main/packages/storage/src/repositories/job.repository.ts#L200-L251) doesn't just clear `lease_owner` and `lease_expires_at`. It increments `fencing_token` again when moving the job back to `pending` (or to `failed` once `retry_count + 1 >= max_retries`):\n\n```sql\nUPDATE jobs\nSET status = CASE\n      WHEN retry_count + 1 >= max_retries THEN 'failed'::job_status\n      ELSE 'pending'::job_status\n    END,\n    retry_count = retry_count + 1,\n    lease_owner = NULL,\n    lease_expires_at = NULL,\n    fencing_token = fencing_token + 1,\n    ...\nWHERE status = 'running'\n  AND lease_expires_at IS NOT NULL\n  AND lease_expires_at <= NOW();\n```\n\nSo even *before* Worker B claims the job, Worker A's token is permanently invalidated.\n\n### 3. Lease renewal fails closed and aborts local work\n\nWhile a job is running, [HeartbeatCoordinator.tick()](https://github.com/yogesh201sits/Orbit/blob/main/packages/worker/src/heartbeat/heartbeat-coordinator.ts#L83-L145) calls [LeaseManager.renewLease()](https://github.com/yogesh201sits/Orbit/blob/main/packages/worker/src/leases/lease-manager.ts#L106-L146), which only extends the lease if all four invariants hold simultaneously:\n\n```sql\nUPDATE jobs\nSET lease_expires_at = NOW() + $duration * INTERVAL '1 millisecond',\n    updated_at = NOW()\nWHERE id = $jobId::uuid\n  AND tenant_id = $tenantId::uuid\n  AND status = 'running'\n  AND lease_owner = $workerId::uuid\n  AND fencing_token = $fencingToken\n  AND lease_expires_at > NOW()\nRETURNING lease_expires_at AS \"leaseExpiresAt\";\n```\n\nIf this returns `0` rows, ownership is already lost. `LeaseManager.handleLostLease()` immediately removes the lease from its in-memory map and aborts the job's `AbortController` with a `LeaseLostError`, giving the running workflow a cooperative signal to stop.\n\nTransient database errors are treated separately: if Postgres is unreachable, `HeartbeatCoordinator` increments `consecutiveFailures` rather than immediately declaring the lease lost. Once it hits `maxConsecutiveFailures` (default `3`), it calls `leaseManager.abortAll()` as a fail-safe so a partitioned worker doesn't keep running blind.\n\n### 4. Final commit requires the matching token\n\nEven if a worker somehow finishes before its next heartbeat notices the loss, [PrismaJobRepository.update()](https://github.com/yogesh201sits/Orbit/blob/main/packages/storage/src/repositories/job.repository.ts#L69-L109) refuses to touch any `RUNNING` job without `expectedFencingToken`:\n\n- Missing token on a `RUNNING` job throws `ConflictError(\"A fencing token is required to update a running job\", \"job_fencing_token\")`.\n- The `updateMany` predicate checks `status`, `leaseExpiresAt > new Date()`, and `fencingToken === expectedFencingToken`.\n- `count === 0` throws `ConflictError`.\n\nIn [JobExecutor](https://github.com/yogesh201sits/Orbit/blob/main/packages/worker/src/execution/job-executor.ts#L224-L339), `commitSuccess()`, `commitFailure()`, and `commitCancelled()` pass `lease.fencingToken`, and `handleExecutionError()` suppresses database writes altogether if `signal.aborted` or `LeaseLostError` is raised.\n\n---\n\n## Tradeoffs and subtle edges worth noting\n\n1. **Two different clocks:** `dequeue()`, `renewLease()`, and `recoverExpiredLeases()` all use PostgreSQL `NOW()`, while `PrismaJobRepository.update()` checks `leaseExpiresAt: { gt: new Date() }` using the worker host's clock. Significant clock skew between worker nodes and Postgres could either reject a valid commit early or allow a brief grace window.\n2. **Fencing stops at the `jobs` table:** The token prevents a zombie worker from corrupting Orbit's job state. It cannot roll back an external HTTP call or payment charge that a workflow step already sent before noticing `AbortSignal`. External side effects still need idempotency keys.\n3. **Cooperative cancellation isn't preemption:** Aborting `AbortController` only stops user handlers that respect `signal` (or reach the next step boundary). The fencing token is what remains hard-enforced when user code ignores cancellation.\n4. **Same-worker re-claim safety:** Because `LeaseManager.acquire()` aborts any pre-existing tracked lease for the same `jobId` before replacing it, and because `fencing_token` has already incremented in Postgres, an older in-flight execution on the same process still can't commit.\n\n---\n\n## Takeaway\n\nA lease answers *\"did this worker own the job at claim time?\"* A monotonic fencing token checked in the SQL `WHERE` clause answers *\"is this worker still allowed to write right now?\"*\n\nBy letting PostgreSQL assign the token on `dequeue`, bump it on `recoverExpiredLeases`, and validate it on every renewal and final state write, Orbit gets strong split-brain protection on the job lifecycle using nothing more than a single `BIGINT` column and atomic `UPDATE` predicates."
+      }
     ]
   },
   {
@@ -798,6 +808,723 @@
         "title": "Built-In API Playground With Auto Parameter Detection",
         "decision": "Paired backend generation with a React + Tailwind CSS playground that automatically detects request parameters and input fields.",
         "rationale": "Lets developers test live endpoints immediately without switching to external tools like Postman or curl."
+      }
+    ]
+  },
+  {
+    "id": "deltacode",
+    "number": "07",
+    "name": "DeltaCode",
+    "category": "AI CODING AGENT",
+    "description": "An open-source AI coding agent with a terminal user interface that reads, searches, edits, automates browsers, and executes commands directly inside your project.",
+    "technologies": [
+      "Bun",
+      "TypeScript",
+      "OpenTUI",
+      "Hono",
+      "Playwright",
+      "Clerk",
+      "Groq",
+      "Firecrawl",
+      "Seltz",
+      "Composio"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/DeltaCode",
+    "problem": "Conventional AI chat interfaces force developers to copy code and context back and forth between an editor and a browser window. Without direct access to the repository, files, documentation, and shell, every debugging or refactoring loop suffers from manual context switching and stale snippets.",
+    "overview": "DeltaCode is an open-source coding agent platform that operates directly within the terminal. It combines a modern OpenTUI text-based interface with a Hono server-side orchestration layer, a structured tool system, Playwright browser automation, Firecrawl documentation search, Seltz web scraping, Composio external integrations, and distinct Planning and Action modes. Built in TypeScript across a Bun-managed monorepo (packages/cli, packages/server, packages/database, and packages/shared) with Groq inference and Clerk authentication, DeltaCode functions as an integrated participant in the development workflow from a single command-line session.",
+    "highlights": [
+      "File system tools to read contents, list directories, create new files, and edit existing files directly within the project context",
+      "Code intelligence powered by Grep pattern search and Glob file matching to explore and understand unfamiliar repositories",
+      "Dual operating modes: read-only Planning Mode for inspection and architecture plans, and write-enabled Action Mode for editing and execution",
+      "Information retrieval combining general web search, Firecrawl documentation search, and Seltz web scraping/content extraction",
+      "Playwright browser automation to navigate pages, interact with elements, extract content, and automate multi-step web workflows",
+      "Direct shell command execution (Bash) to install dependencies, run builds, and manage processes alongside persistent conversation history"
+    ],
+    "architecture": {
+      "summary": "DeltaCode is organized as a Bun-managed TypeScript monorepo separating the OpenTUI terminal client (packages/cli), the Hono agent orchestration server (packages/server), the persistence layer (packages/database), and shared types and utilities (packages/shared).",
+      "diagram": "%% Generated by https://gitdiagram.com/yogesh201sits/deltacode\nflowchart TD\n\nsubgraph group_terminal[\"Terminal\"]\n  node_cli_entrypoint[\"CLI entrypoint<br/>[nightcode.ts]\"]\n  node_root_layout[\"Root layout<br/>[root-layout.tsx]\"]\n  node_theme_setup[\"Theme setup<br/>[themed-root.tsx]\"]\n  node_home_screen[\"Home screen<br/>[home.tsx]\"]\n  node_new_session_screen[\"New session screen<br/>[new-session.tsx]\"]\n  node_session_screen[\"Session screen<br/>[session.tsx]\"]\n  node_session_shell[\"Session shell<br/>[session-shell.tsx]\"]\n  node_input_bar[\"Input bar<br/>[input-bar.tsx]\"]\n  node_chat_hook[\"Chat hook<br/>[use-chat.ts]\"]\n  node_bot_message_view[\"Bot message view<br/>[bot-message.tsx]\"]\n  node_user_message_view[\"User message view<br/>[user-message.tsx]\"]\nend\n\nsubgraph group_agent_service[\"Agent service\"]\n  node_auth_middleware[\"Auth middleware<br/>[require-auth.ts]\"]\n  node_chat_route[\"Chat route<br/>[chat.ts]\"]\n  node_model_resolver[\"Model resolver<br/>[models.ts]\"]\n  node_system_prompt[\"System prompt<br/>[system-prompt.ts]\"]\n  node_agent_tools[\"Agent tools\"]\n  node_browser_executor[\"Browser executor\"]\n  node_browser_manager[\"Browser manager<br/>[browser-manager.ts]\"]\n  node_local_tools[\"Local tools<br/>[local-tools.ts]\"]\nend\n\nsubgraph group_sessions_and_identity[\"Sessions and identity\"]\n  node_session_routes[\"Session routes<br/>[sessions.ts]\"]\n  node_database_client[\"Database client<br/>[client.ts]\"]\n  node_database_enums[\"Database enums<br/>[enums.ts]\"]\nend\n\nsubgraph group_shared_contracts[\"Shared contracts\"]\n  node_request_schemas[\"Request schemas<br/>[schemas.ts]\"]\nend\n\nnode_developer((\"Developer\"))\nnode_language_model_service{{\"Language model service\"}}\nnode_browser{{\"Browser\"}}\n\nnode_developer -->|\"starts agent\"| node_cli_entrypoint\nnode_cli_entrypoint -.->|\"launches interface\"| node_root_layout\nnode_root_layout -.->|\"opens home\"| node_home_screen\nnode_root_layout -->|\"applies theme\"| node_theme_setup\nnode_home_screen -.->|\"starts session\"| node_new_session_screen\nnode_new_session_screen -->|\"initializes session\"| node_session_shell\nnode_session_screen -->|\"displays session\"| node_session_shell\nnode_session_shell -->|\"accepts prompt\"| node_input_bar\nnode_input_bar -.->|\"submits message\"| node_chat_hook\nnode_chat_hook -->|\"streams chat\"| node_chat_route\nnode_chat_hook -->|\"loads sessions\"| node_session_routes\nnode_chat_route -->|\"checks access\"| node_auth_middleware\nnode_chat_route -->|\"resolves model\"| node_model_resolver\nnode_chat_route -->|\"builds prompt\"| node_system_prompt\nnode_chat_route -->|\"assembles tools\"| node_agent_tools\nnode_chat_route -->|\"stores chat data\"| node_database_client\nnode_chat_route -->|\"validates requests\"| node_request_schemas\nnode_agent_tools -->|\"runs browser tasks\"| node_browser_executor\nnode_agent_tools -->|\"runs local tools\"| node_local_tools\nnode_browser_executor -->|\"controls browser\"| node_browser_manager\nnode_browser_executor -->|\"performs page actions\"| node_browser\nnode_chat_route -->|\"generates response\"| node_language_model_service\nnode_chat_route -->|\"renders response\"| node_bot_message_view\nnode_chat_route -->|\"renders prompt\"| node_user_message_view\nnode_session_routes -->|\"persists sessions\"| node_database_client\nnode_session_routes -->|\"interprets session state\"| node_database_enums\nnode_session_routes -->|\"checks access\"| node_auth_middleware\n\nclick node_cli_entrypoint \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/bin/nightcode.ts\"\nclick node_root_layout \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/layouts/root-layout.tsx\"\nclick node_theme_setup \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/layouts/themed-root.tsx\"\nclick node_home_screen \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/screens/home.tsx\"\nclick node_new_session_screen \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/screens/new-session.tsx\"\nclick node_session_screen \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/screens/session.tsx\"\nclick node_session_shell \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/components/session-shell.tsx\"\nclick node_input_bar \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/components/input-bar.tsx\"\nclick node_chat_hook \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/hooks/use-chat.ts\"\nclick node_bot_message_view \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/components/messages/bot-message.tsx\"\nclick node_user_message_view \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/components/messages/user-message.tsx\"\nclick node_auth_middleware \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/middleware/require-auth.ts\"\nclick node_chat_route \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/routes/chat.ts\"\nclick node_model_resolver \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/lib/models.ts\"\nclick node_system_prompt \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/system-prompt.ts\"\nclick node_agent_tools \"https://github.com/yogesh201sits/deltacode/tree/main/packages/server/src/tools\"\nclick node_browser_executor \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/services/browser/browser-executor.ts\"\nclick node_browser_manager \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/services/browser/browser-manager.ts\"\nclick node_local_tools \"https://github.com/yogesh201sits/deltacode/blob/main/packages/cli/src/lib/local-tools.ts\"\nclick node_session_routes \"https://github.com/yogesh201sits/deltacode/blob/main/packages/server/src/routes/sessions.ts\"\nclick node_database_client \"https://github.com/yogesh201sits/deltacode/blob/main/packages/database/src/client.ts\"\nclick node_database_enums \"https://github.com/yogesh201sits/deltacode/blob/main/packages/database/src/enums.ts\"\nclick node_request_schemas \"https://github.com/yogesh201sits/deltacode/blob/main/packages/shared/src/schemas.ts\"\n\nclassDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclassDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a\nclass node_cli_entrypoint,node_root_layout,node_theme_setup,node_home_screen,node_new_session_screen,node_session_screen,node_session_shell,node_input_bar,node_chat_hook,node_bot_message_view,node_user_message_view,node_browser toneBlue\nclass node_auth_middleware,node_chat_route,node_model_resolver,node_system_prompt,node_agent_tools,node_browser_executor,node_browser_manager,node_local_tools toneAmber\nclass node_session_routes,node_database_client,node_database_enums toneMint\nclass node_request_schemas toneRose\nclass node_developer,node_language_model_service toneIndigo",
+      "layers": [
+        {
+          "name": "Terminal Interface",
+          "role": "Client Layer",
+          "detail": "OpenTUI-powered terminal application in packages/cli that accepts natural-language instructions, switches between Planning and Action modes, and renders tool execution directly inside the shell."
+        },
+        {
+          "name": "Orchestration & Tooling",
+          "role": "Server Layer",
+          "detail": "Hono backend in packages/server handling Clerk authentication, Groq model inference, and structured tool dispatch across file system, Grep/Glob, Bash, Firecrawl, Seltz, Playwright, and Composio."
+        },
+        {
+          "name": "Persistence & Shared Contracts",
+          "role": "Data & Types",
+          "detail": "Database schema and session persistence in packages/database paired with shared TypeScript types and utilities in packages/shared across the Bun workspaces monorepo."
+        }
+      ],
+      "components": [
+        {
+          "name": "CLI & Terminal UI",
+          "path": "packages/cli",
+          "role": "Terminal Application",
+          "summary": "Interactive terminal interface built with OpenTUI for running DeltaCode sessions, submitting natural-language prompts, and navigating agent output without leaving the command line.",
+          "responsibilities": [
+            "Accepts natural-language instructions and displays streamed agent responses and tool calls",
+            "Supports switching between read-only Planning Mode and write-enabled Action Mode"
+          ]
+        },
+        {
+          "name": "Agent Server & Orchestration",
+          "path": "packages/server",
+          "role": "Backend Service",
+          "summary": "Hono-based backend service that authenticates requests with Clerk, runs inference via Groq, and orchestrates multi-step tool execution.",
+          "responsibilities": [
+            "Translates natural-language prompts into structured sequences of tool calls",
+            "Coordinates authentication, external API credentials, and mode-aware tool permissions"
+          ]
+        },
+        {
+          "name": "Database & Persistence",
+          "path": "packages/database",
+          "role": "Schema & Storage",
+          "summary": "Stores and retrieves conversation history so developers can maintain project context across separate terminal sessions.",
+          "responsibilities": [
+            "Defines database schema and persistence utilities for session records",
+            "Enables resuming prior conversations without re-explaining repository context"
+          ]
+        },
+        {
+          "name": "Shared Types & Utilities",
+          "path": "packages/shared",
+          "role": "Monorepo Contracts",
+          "summary": "Provides common TypeScript types, tool definitions, and helper utilities shared across CLI, server, and database packages.",
+          "responsibilities": [
+            "Keeps API and tool contracts aligned across Bun workspace packages",
+            "Eliminates duplication between client and server layers"
+          ]
+        },
+        {
+          "name": "File System & Code Intelligence Tools",
+          "path": "Read · List · Grep · Glob · Write · Edit",
+          "role": "Repository Tools",
+          "summary": "Core workspace toolset giving DeltaCode direct access to inspect, search, create, and modify files inside the active project.",
+          "responsibilities": [
+            "Supports read-only exploration via Read File, List Directory, Grep, and Glob",
+            "Applies code changes through Write File and Edit File in Action Mode"
+          ]
+        },
+        {
+          "name": "Retrieval, Browser & Shell Tools",
+          "path": "Firecrawl · Seltz · Playwright · Composio · Bash",
+          "role": "External & Execution Tools",
+          "summary": "Extends the agent beyond local files with live documentation lookup, web scraping, full browser automation, external service integrations, and shell command execution.",
+          "responsibilities": [
+            "Retrieves library docs via Firecrawl and extracts structured web content via Seltz",
+            "Automates multi-step web workflows with Playwright and runs builds or installs via Bash"
+          ]
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Separate Planning Mode and Action Mode",
+        "decision": "Split agent capabilities into a read-only Planning Mode and a write-enabled Action Mode.",
+        "rationale": "Lets developers safely explore unfamiliar codebases, debug issues, and generate implementation plans before allowing file edits or shell command execution."
+      },
+      {
+        "title": "Client–Server Monorepo With Bun Workspaces",
+        "decision": "Structured DeltaCode into packages/cli, packages/server, packages/database, and packages/shared using Bun workspaces and TypeScript.",
+        "rationale": "Separates the OpenTUI terminal presentation layer from Hono orchestration, credentials, and session persistence while sharing strict types across packages."
+      },
+      {
+        "title": "Specialized Retrieval & Automation Stack",
+        "decision": "Paired Groq inference with Firecrawl for documentation search, Seltz for web scraping, Playwright for browser automation, and Composio for external tool integrations.",
+        "rationale": "Gives the agent accurate, task-specific tools for fetching docs, interacting with live web pages, and connecting to external services instead of relying solely on model weights."
+      },
+      {
+        "title": "Terminal-Native Experience via OpenTUI",
+        "decision": "Built the primary interface directly in the terminal using OpenTUI rather than a standalone browser chat UI.",
+        "rationale": "Eliminates copy-paste friction between the editor, documentation tabs, and terminal by running the agent where the repository and build tools already live."
+      }
+    ]
+  },
+  {
+    "id": "rill",
+    "number": "08",
+    "name": "Rill",
+    "category": "AI INFRASTRUCTURE",
+    "description": "A production-oriented real-time streaming engine for LLM-style incremental output over SSE that separates generation, buffering, lifecycle management, and transport.",
+    "technologies": [
+      "Bun",
+      "TypeScript",
+      "Hono",
+      "SSE",
+      "Web Streams API",
+      "Zod"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/rill",
+    "problem": "Streaming LLM output looks simple on the surface (generate, yield, send), but putting it straight inside an HTTP route quickly breaks down under slow consumers, client disconnects, source failures, and unbounded memory queues. Production streaming needs explicit lifecycle transitions, deterministic event ordering, bounded backpressure, cancellation propagation, and transport-independent testability.",
+    "overview": "Rill is a modular real-time streaming engine designed with Ports and Adapters (Hexagonal Architecture). Its core engine (@rill/core) has zero dependency on Hono, HTTP, or SSE—it consumes any async StreamSource, manages explicit StreamSession lifecycles and monotonic sequence numbers, applies bounded FIFO backpressure through StreamBuffer, and emits typed StreamEvent records. Adapters in @rill/transports encode those events into Server-Sent Events (SSE), while @rill/api wires everything together over Bun and Hono with Zod validation.",
+    "highlights": [
+      "Explicit StreamSession state machine (CREATED → RUNNING → COMPLETED / FAILED / CANCELLED) that rejects invalid transitions and guarantees a single terminal state",
+      "Typed StreamEvent protocol (stream.start, stream.delta, stream.done, stream.error, stream.cancelled) with unique streamId and monotonically increasing sequence numbers",
+      "Bounded FIFO StreamBuffer with configurable capacity that blocks fast producers when full, wakes waiting consumers, and prevents unbounded memory growth",
+      "End-to-end AbortSignal cancellation propagation from HTTP client disconnects through StreamSession, StreamEngine, StreamBuffer, and StreamSource",
+      "Non-fatal lifecycle hooks (onStart, onDelta, onComplete, onError, onCancelled) isolated so observability failures never break active streams",
+      "Provider-agnostic StreamSource port and SSETransport adapter tested thoroughly with Bun's built-in test runner without requiring an HTTP server for core logic"
+    ],
+    "architecture": {
+      "summary": "Rill enforces strict dependency direction across a Bun workspaces monorepo: @rill/core has no knowledge of HTTP or SSE, @rill/transports adapts core events to SSE, @rill/sources provides pluggable generators, @rill/shared defines typed event contracts, and @rill/api composes the full pipeline.",
+      "diagram": "%% Generated by https://gitdiagram.com/yogesh201sits/rill\nflowchart TD\n\nsubgraph group_api[\"API\"]\n  node_client((\"Client\"))\n  node_api_server[\"API server<br/>[server.ts]\"]\n  node_stream_route[\"Stream route<br/>[stream.routes.ts]\"]\nend\n\nsubgraph group_generation[\"Generation\"]\n  node_fake_llm_source[\"Fake LLM source<br/>[fake-llm-source.ts]\"]\nend\n\nsubgraph group_stream_processing[\"Stream processing\"]\n  node_core_exports[\"Core exports<br/>[index.ts]\"]\n  node_stream_engine[\"Stream engine<br/>[stream-engine.ts]\"]\n  node_stream_buffer[\"Stream buffer<br/>[stream-buffer.ts]\"]\n  node_stream_session[\"Stream session<br/>[stream-session.ts]\"]\n  node_stream_state[\"Stream state<br/>[stream-state.ts]\"]\n  node_shared_exports[\"Shared exports<br/>[index.ts]\"]\n  node_event_schema[\"Event schema\"]\n  node_stream_events[\"Stream events<br/>[stream-event.ts]\"]\nend\n\nsubgraph group_sse_delivery[\"SSE delivery\"]\n  node_sse_transport[\"SSE transport<br/>[sse-transport.ts]\"]\n  node_sse_encoder[\"SSE encoder<br/>[sse-encoder.ts]\"]\nend\n\nnode_client -->|\"opens stream\"| node_api_server\nnode_api_server -->|\"routes request\"| node_stream_route\nnode_stream_route -->|\"generates chunks\"| node_fake_llm_source\nnode_stream_route -.->|\"starts stream\"| node_stream_engine\nnode_stream_route -->|\"sends events\"| node_sse_transport\nnode_stream_engine -->|\"buffers chunks\"| node_stream_buffer\nnode_stream_engine -->|\"manages lifecycle\"| node_stream_session\nnode_stream_engine -->|\"emits events\"| node_stream_events\nnode_stream_session -->|\"tracks state\"| node_stream_state\nnode_sse_transport -->|\"encodes events\"| node_sse_encoder\nnode_shared_exports -->|\"validates events\"| node_event_schema\nnode_shared_exports -->|\"defines events\"| node_stream_events\nnode_core_exports -->|\"exports engine\"| node_stream_engine\nnode_core_exports -->|\"exports buffer\"| node_stream_buffer\nnode_core_exports -->|\"exports session\"| node_stream_session\n\nclick node_api_server \"https://github.com/yogesh201sits/rill/blob/main/apps/api/src/server.ts\"\nclick node_stream_route \"https://github.com/yogesh201sits/rill/blob/main/apps/api/routes/stream.routes.ts\"\nclick node_fake_llm_source \"https://github.com/yogesh201sits/rill/blob/main/packages/sources/src/fake-llm-source.ts\"\nclick node_core_exports \"https://github.com/yogesh201sits/rill/blob/main/packages/core/src/index.ts\"\nclick node_stream_engine \"https://github.com/yogesh201sits/rill/blob/main/packages/core/src/stream-engine.ts\"\nclick node_stream_buffer \"https://github.com/yogesh201sits/rill/blob/main/packages/core/src/stream-buffer.ts\"\nclick node_stream_session \"https://github.com/yogesh201sits/rill/blob/main/packages/core/src/stream-session.ts\"\nclick node_stream_state \"https://github.com/yogesh201sits/rill/blob/main/packages/core/src/stream-state.ts\"\nclick node_shared_exports \"https://github.com/yogesh201sits/rill/blob/main/packages/shared/src/index.ts\"\nclick node_event_schema \"https://github.com/yogesh201sits/rill/blob/main/packages/shared/src/stream-event.schema.ts\"\nclick node_stream_events \"https://github.com/yogesh201sits/rill/blob/main/packages/shared/src/stream-event.ts\"\nclick node_sse_transport \"https://github.com/yogesh201sits/rill/blob/main/packages/transports/src/sse/sse-transport.ts\"\nclick node_sse_encoder \"https://github.com/yogesh201sits/rill/blob/main/packages/transports/src/sse/sse-encoder.ts\"\n\nclassDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclassDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a\nclass node_client,node_api_server,node_stream_route toneBlue\nclass node_fake_llm_source toneAmber\nclass node_core_exports,node_stream_engine,node_stream_buffer,node_stream_session,node_stream_state,node_shared_exports,node_event_schema,node_stream_events toneMint\nclass node_sse_transport,node_sse_encoder toneRose",
+      "layers": [
+        {
+          "name": "Core Streaming Engine",
+          "role": "Domain Layer",
+          "detail": "@rill/core owns StreamSession lifecycle states, StreamEngine orchestration, non-fatal hooks, bounded StreamBuffer backpressure, and the StreamSource port with zero HTTP/SSE dependencies."
+        },
+        {
+          "name": "Sources & Shared Contracts",
+          "role": "Adapters & Schema",
+          "detail": "@rill/sources provides pluggable async generators (starting with FakeLLMSource) while @rill/shared defines typed StreamEvent payloads and validation schemas shared across packages."
+        },
+        {
+          "name": "Transport & HTTP API",
+          "role": "Delivery Layer",
+          "detail": "@rill/transports adapts StreamEvent streams into SSE via SSETransport and SSEEncoder, composed by the Hono-based @rill/api exposing POST /v1/stream and GET /health."
+        }
+      ],
+      "components": [
+        {
+          "name": "StreamEngine & StreamSession",
+          "path": "packages/core/src/engine",
+          "role": "Lifecycle & Orchestration",
+          "summary": "Manages explicit stream state transitions (CREATED, RUNNING, COMPLETED, FAILED, CANCELLED), monotonic sequence numbering, AbortSignal propagation, and non-fatal lifecycle hooks.",
+          "responsibilities": [
+            "Rejects invalid state transitions and ensures every stream reaches exactly one terminal state",
+            "Isolates hook failures so logging or metrics hooks never interrupt primary stream delivery"
+          ]
+        },
+        {
+          "name": "StreamBuffer",
+          "path": "packages/core/src/buffer/stream-buffer.ts",
+          "role": "Bounded FIFO Queue",
+          "summary": "Connects producer and consumer with configurable capacity, FIFO ordering, completion/error propagation, and cancellation-aware waiting.",
+          "responsibilities": [
+            "Blocks push() when full to enforce backpressure and cap in-memory chunk accumulation",
+            "Propagates source failures and AbortSignal cancellations cleanly to consumers"
+          ]
+        },
+        {
+          "name": "StreamSource Port & FakeLLMSource",
+          "path": "packages/core/src/stream-source.ts · packages/sources",
+          "role": "Provider Abstraction",
+          "summary": "Defines the async iterable StreamSource contract so any real LLM provider (OpenAI, Anthropic, Gemini) can replace FakeLLMSource without modifying core code.",
+          "responsibilities": [
+            "Receives StreamInput and AbortSignal to yield incremental StreamChunk values",
+            "Enables deterministic development and unit testing without external API calls"
+          ]
+        },
+        {
+          "name": "SSE Transport & Encoder",
+          "path": "packages/transports/src/sse",
+          "role": "Transport Adapter",
+          "summary": "Converts generic AsyncIterable<StreamEvent> streams into spec-compliant Server-Sent Events responses without altering stream state.",
+          "responsibilities": [
+            "Encodes typed events as event:/data: SSE frames over Web Streams ReadableStream",
+            "Handles abort signals and client disconnects cleanly"
+          ]
+        },
+        {
+          "name": "Shared Event Contracts",
+          "path": "packages/shared",
+          "role": "Types & Validation",
+          "summary": "Centralizes StreamEvent types and Zod validation schemas shared between the core engine, SSE transport, and API routes.",
+          "responsibilities": [
+            "Defines stream.start, stream.delta, stream.done, stream.error, and stream.cancelled payloads",
+            "Keeps producer and consumer contracts strictly aligned"
+          ]
+        },
+        {
+          "name": "Hono Streaming API",
+          "path": "apps/api",
+          "role": "HTTP Entrypoint",
+          "summary": "Wires request validation, StreamSession creation, StreamEngine execution, and SSETransport responses over Bun and Hono.",
+          "responsibilities": [
+            "Validates POST /v1/stream payloads with Zod and returns structured 400 errors on invalid input",
+            "Serves text/event-stream responses with no-cache and keep-alive headers plus GET /health"
+          ]
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Ports and Adapters Over Route-Level Streaming",
+        "decision": "Kept @rill/core strictly independent of Hono, HTTP, and SSE, exposing StreamSource as a port and SSETransport as an adapter.",
+        "rationale": "Allows swapping LLM providers or adding new transports (e.g., WebSockets) independently and lets the core engine be unit-tested without starting an HTTP server."
+      },
+      {
+        "title": "Bounded FIFO Buffer for Backpressure",
+        "decision": "Inserted a configurable, cancellation-aware StreamBuffer between producer and consumer instead of an unbounded queue.",
+        "rationale": "Prevents fast token generators from exhausting memory when clients consume slowly by making push() wait until buffer capacity frees up."
+      },
+      {
+        "title": "Explicit State Machine & Monotonic Sequence IDs",
+        "decision": "Enforced lifecycle transitions in StreamSession and attached a monotonically increasing sequence number and unique streamId to every StreamEvent.",
+        "rationale": "Eliminates ambiguous terminal states (such as emitting stream.done after a failure) and guarantees deterministic event ordering for consumers."
+      },
+      {
+        "title": "Non-Fatal Lifecycle Hooks",
+        "decision": "Isolated errors thrown inside onStart, onDelta, onComplete, onError, and onCancelled hooks from the stream execution pipeline.",
+        "rationale": "Ensures future logging, metrics, or tracing integrations can never crash or corrupt an active user stream."
+      }
+    ]
+  },
+  {
+    "id": "dono",
+    "number": "09",
+    "name": "Dono",
+    "hidden": true,
+    "category": "WORKFLOW INFRASTRUCTURE",
+    "description": "A lightweight, priority-aware async task scheduler for TypeScript and Bun with zero runtime dependencies.",
+    "technologies": [
+      "TypeScript",
+      "Bun",
+      "AbortSignal",
+      "Event Emitter"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/dono",
+    "problem": "Uncontrolled Promise.all calls overwhelm APIs, exhaust memory, and leave no way to prioritize urgent work, cap task start rates, or recover from transient failures. Pulling in heavy queue infrastructure or bloated third-party libraries is often overkill when applications simply need predictable in-process async scheduling.",
+    "overview": "Dono is a lightweight, TypeScript-first asynchronous task scheduler built with Bun and zero runtime dependencies. It provides controlled execution of async work with concurrency limits, priority scheduling with FIFO ordering for ties, interval-based rate limiting, retries with optional exponential backoff, cooperative AbortSignal cancellation, per-task timeouts, bounded backpressure (DonoQueueFullError), queue lifecycle controls (pause, start, clear, onEmpty, onIdle, close), and isolated typed lifecycle events.",
+    "highlights": [
+      "Concurrency limits and interval-based rate limiting (intervalCap / interval) to cap simultaneous execution and start rates",
+      "Priority scheduling executing higher-priority queued tasks first while preserving FIFO order for equal priorities without preempting running work",
+      "Configurable retries with optional delay and exponential backoff doubling delay after each failed attempt",
+      "Cooperative cancellation via AbortSignal and per-task execution timeouts in milliseconds",
+      "Bounded backpressure rejecting overflow work with DonoQueueFullError when maxQueueSize is reached",
+      "Lifecycle controls (pause, start, clear, onEmpty, onIdle, close) with typed events (active, completed, error) whose listener failures are isolated"
+    ],
+    "architecture": {
+      "summary": "Dono organizes its zero-dependency codebase into focused modules under src/—separating errors, events, queue storage, scheduling logic, and task execution—backed by Bun tests and runnable examples.",
+      "diagram": "flowchart TD\n\nsubgraph group_client[\"Caller\"]\n  node_caller((\"App / Caller\"))\nend\n\nsubgraph group_dono[\"Dono Scheduler (src/)\"]\n  node_api[\"Dono Public API<br/>[index.ts]\"]\n  node_queue[\"Priority Queue<br/>[queue/]\"]\n  node_scheduler[\"Scheduler<br/>[scheduler/]\"]\n  node_task[\"Task Runner<br/>[task/]\"]\n  node_events[\"Typed Events<br/>[events/]\"]\n  node_errors[\"Errors<br/>[errors/]\"]\nend\n\nnode_caller -->|\"add(fn, opts)\"| node_api\nnode_api -->|\"checks capacity\"| node_queue\nnode_queue -->|\"full -> DonoQueueFullError\"| node_errors\nnode_api -->|\"triggers\"| node_scheduler\nnode_scheduler -->|\"dequeues highest priority\"| node_queue\nnode_scheduler -->|\"runs with AbortSignal & timeout\"| node_task\nnode_task -.->|\"retry w/ backoff\"| node_queue\nnode_task -->|\"emits active / completed / error\"| node_events\nnode_events -.->|\"on / once / off\"| node_caller\nnode_task -->|\"resolves / rejects promise\"| node_caller\n\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclass node_caller toneIndigo\nclass node_api,node_scheduler toneBlue\nclass node_queue toneMint\nclass node_task toneAmber\nclass node_events,node_errors toneRose",
+      "layers": [
+        {
+          "name": "Queue & Backpressure",
+          "role": "Buffering Layer",
+          "detail": "Priority-aware queue module (src/queue/) maintaining FIFO ordering for equal priorities and enforcing maxQueueSize by throwing DonoQueueFullError when full."
+        },
+        {
+          "name": "Scheduler & Task Runner",
+          "role": "Execution Layer",
+          "detail": "Coordinates concurrency limits, interval rate limiting, pause/resume/close lifecycle states, retries with exponential backoff, AbortSignal cancellation, and timeouts."
+        },
+        {
+          "name": "Typed Events & Errors",
+          "role": "Observability Layer",
+          "detail": "Emits isolated lifecycle events (active, completed, error) via on/once/off alongside explicit error types without letting listener exceptions break task execution."
+        }
+      ],
+      "components": [
+        {
+          "name": "Public API",
+          "path": "src/index.ts",
+          "role": "Entrypoint",
+          "summary": "Exposes the Dono class, constructor/task option types, state getters (pending, running, size, isPaused, isClosed), and typed error exports.",
+          "responsibilities": [
+            "Returns typed promises from add() that resolve or reject with each task's outcome",
+            "Provides pause(), start(), clear(), onEmpty(), onIdle(), and close() lifecycle controls"
+          ]
+        },
+        {
+          "name": "Priority Queue",
+          "path": "src/queue/",
+          "role": "Ordering & Capacity",
+          "summary": "Stores pending tasks ordered by priority while preserving FIFO order for equal-priority items.",
+          "responsibilities": [
+            "Selects highest-priority queued work next without preempting already running tasks",
+            "Rejects incoming work with DonoQueueFullError when maxQueueSize is exceeded"
+          ]
+        },
+        {
+          "name": "Scheduler",
+          "path": "src/scheduler/",
+          "role": "Flow Control",
+          "summary": "Enforces concurrency caps, interval-based rate limits (intervalCap / interval), and queue lifecycle transitions.",
+          "responsibilities": [
+            "Starts eligible queued tasks as slots and rate-limit tokens become available",
+            "Coordinates draining and idle/empty waiter resolution"
+          ]
+        },
+        {
+          "name": "Task Runner",
+          "path": "src/task/",
+          "role": "Resilience",
+          "summary": "Executes individual async tasks with retry handling, optional exponential backoff, cooperative AbortSignal propagation, and timeouts.",
+          "responsibilities": [
+            "Tracks attempt counts and schedules retry delays with optional doubling backoff",
+            "Rejects tasks that exceed the configured timeout or abort via signal"
+          ]
+        },
+        {
+          "name": "Events & Errors",
+          "path": "src/events/ · src/errors/",
+          "role": "Observability & Failure Contracts",
+          "summary": "Provides typed on/once/off event subscriptions and explicit error classes such as DonoQueueFullError.",
+          "responsibilities": [
+            "Broadcasts active, completed (with duration), and error events",
+            "Isolates listener exceptions so observability bugs never disrupt scheduled tasks"
+          ]
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Zero Runtime Dependencies",
+        "decision": "Implemented Dono using only native JavaScript and TypeScript primitives on Bun.",
+        "rationale": "Keeps the scheduler tiny, auditable, fast to install, and free from transitive dependency risk."
+      },
+      {
+        "title": "Non-Preemptive Priority Scheduling With FIFO Ties",
+        "decision": "Selected the highest-priority pending task for the next free slot while preserving insertion order for equal priorities and never interrupting active tasks.",
+        "rationale": "Delivers predictable prioritization without the complexity or state corruption risks of preempting arbitrary async JavaScript work."
+      },
+      {
+        "title": "Cooperative Cancellation & Isolated Event Listeners",
+        "decision": "Passed AbortSignal directly to task callbacks for cancellation and wrapped event listener invocations so exceptions are isolated from task execution.",
+        "rationale": "Aligns with standard web/Bun cancellation semantics while guaranteeing faulty telemetry listeners cannot crash scheduled work."
+      },
+      {
+        "title": "Explicit Backpressure Over Unbounded Queues",
+        "decision": "Added maxQueueSize enforcement that rejects overflow submissions with DonoQueueFullError.",
+        "rationale": "Gives callers an explicit, typed signal to shed load or slow producers instead of letting pending tasks grow indefinitely in memory."
+      }
+    ]
+  },
+  {
+    "id": "streamlog",
+    "number": "09",
+    "name": "StreamLog",
+    "category": "WORKFLOW INFRASTRUCTURE",
+    "description": "A Kafka-powered, event-driven log ingestion and processing pipeline built with Bun, TypeScript, and Hono that decouples ingestion from asynchronous processing.",
+    "technologies": [
+      "Bun",
+      "TypeScript",
+      "Hono",
+      "Apache Kafka",
+      "KafkaJS",
+      "Docker"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/streamlog",
+    "problem": "Processing log events synchronously inside HTTP request handlers ties API latency and availability directly to downstream storage and parsing workloads. Traffic spikes can stall ingestion services or drop critical logs without a durable, partitioned buffer in between.",
+    "overview": "StreamLog is an event-driven log ingestion and processing pipeline built on Bun, TypeScript, Hono, and Apache Kafka (via KafkaJS). The ingestion API validates incoming payloads, attaches an event ID and timestamp, publishes them to the 6-partition logs.raw Kafka topic keyed by service name, and returns 202 Accepted immediately. An independent log-processor consumer reads, validates, and processes events asynchronously with clean graceful shutdown and local Docker Compose infrastructure.",
+    "highlights": [
+      "Asynchronous HTTP log ingestion (POST /logs) returning 202 Accepted immediately after publishing to Kafka",
+      "Event-driven decoupling using Apache Kafka (logs.raw topic with 6 partitions) and KafkaJS producer/consumer",
+      "Service-based message keying to route events for the same service to the same partition for per-service ordering",
+      "Payload validation and automatic event metadata enrichment (event ID and timestamp) before publishing",
+      "Independent log-processor consumer supporting horizontal scaling within consumer-group and partition limits",
+      "GET /health endpoint, graceful shutdown handling, shared domain package, and Docker Compose Kafka setup"
+    ],
+    "architecture": {
+      "summary": "StreamLog separates HTTP log ingestion (apps/api), Kafka buffering (logs.raw with 6 partitions), asynchronous log processing (apps/log-processor), and shared types/domain logic (packages/shared).",
+      "diagram": "flowchart TD\n\nsubgraph group_ingestion[\"Ingestion (apps/api)\"]\n  node_client((\"Service / Client\"))\n  node_api[\"Hono Ingestion API<br/>POST /logs · GET /health\"]\n  node_validate[\"Validate & Enrich<br/>Event ID · Timestamp\"]\n  node_producer[\"KafkaJS Producer\"]\nend\n\nsubgraph group_kafka[\"Event Streaming (Docker)\"]\n  node_kafka[(\"Apache Kafka<br/>Topic: logs.raw (6 partitions)<br/>Key: service\")]\nend\n\nsubgraph group_processor[\"Processing (apps/log-processor)\"]\n  node_consumer[\"KafkaJS Consumer<br/>log-processor\"]\n  node_parse[\"Parse, Validate & Process\"]\nend\n\nsubgraph group_shared[\"Shared (packages/shared)\"]\n  node_shared[\"Shared Types & Domain Logic\"]\nend\n\nnode_client -->|\"POST /logs\"| node_api\nnode_api -->|\"validates\"| node_validate\nnode_validate -->|\"publishes\"| node_producer\nnode_producer -->|\"sends keyed event\"| node_kafka\nnode_api -.->|\"202 Accepted\"| node_client\nnode_kafka -->|\"distributes across partitions\"| node_consumer\nnode_consumer -->|\"handles\"| node_parse\nnode_api -.->|\"uses\"| node_shared\nnode_parse -.->|\"uses\"| node_shared\n\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclass node_client toneIndigo\nclass node_api,node_validate,node_producer toneBlue\nclass node_kafka toneAmber\nclass node_consumer,node_parse toneMint\nclass node_shared toneRose",
+      "layers": [
+        {
+          "name": "Ingestion API",
+          "role": "Producer Layer",
+          "detail": "Hono API (apps/api) validates incoming log payloads, attaches event ID and timestamp metadata, publishes keyed messages to Kafka, and returns 202 Accepted."
+        },
+        {
+          "name": "Kafka Event Backbone",
+          "role": "Streaming Layer",
+          "detail": "Apache Kafka provisioned via Docker Compose hosts the 6-partition logs.raw topic keyed by service name to preserve per-service ordering and buffer traffic spikes."
+        },
+        {
+          "name": "Log Processor & Shared",
+          "role": "Consumer & Contracts",
+          "detail": "Independent KafkaJS consumer (apps/log-processor) parses and processes events asynchronously, sharing types and domain logic from packages/shared."
+        }
+      ],
+      "components": [
+        {
+          "name": "Log Ingestion API",
+          "path": "apps/api",
+          "role": "HTTP Producer",
+          "summary": "Lightweight Hono service on Bun exposing POST /logs for asynchronous ingestion and GET /health for service health checks.",
+          "responsibilities": [
+            "Validates incoming log payloads and attaches event ID and timestamp metadata",
+            "Publishes to Kafka via KafkaJS and responds with 202 Accepted"
+          ]
+        },
+        {
+          "name": "Apache Kafka Topic",
+          "path": "docker-compose.yml",
+          "role": "Event Broker",
+          "summary": "Local Docker Compose Kafka infrastructure running the logs.raw topic configured with 6 partitions and service-based message keys.",
+          "responsibilities": [
+            "Buffers events between ingestion and downstream processing workloads",
+            "Routes events for the same service to the same partition for ordered delivery"
+          ]
+        },
+        {
+          "name": "Log Processor",
+          "path": "apps/log-processor",
+          "role": "Async Consumer",
+          "summary": "Standalone KafkaJS consumer service that pulls events from logs.raw independently of the ingestion API with graceful shutdown.",
+          "responsibilities": [
+            "Parses, validates, and processes streamed log events asynchronously",
+            "Designed to scale horizontally across consumer groups and partitions"
+          ]
+        },
+        {
+          "name": "Shared Package",
+          "path": "packages/shared",
+          "role": "Types & Domain Logic",
+          "summary": "Houses shared TypeScript event types and domain logic used by both the ingestion API and the log processor.",
+          "responsibilities": [
+            "Ensures consistent payload and metadata contracts across producer and consumer",
+            "Avoids duplicating schema or domain rules between services"
+          ]
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Decouple Ingestion and Processing With 202 Accepted",
+        "decision": "Returned 202 Accepted immediately after publishing to Kafka rather than processing logs synchronously inside POST /logs.",
+        "rationale": "Keeps ingestion latency low and isolates the API from downstream parsing or storage slowdowns."
+      },
+      {
+        "title": "Partitioned logs.raw Topic Keyed by Service",
+        "decision": "Configured logs.raw with 6 partitions and used the service name as the Kafka message key.",
+        "rationale": "Balances parallel consumer throughput with deterministic per-service ordering inside each partition."
+      },
+      {
+        "title": "Separate Consumer Process With Shared Domain Types",
+        "decision": "Split apps/api and apps/log-processor into independent workspaces sharing contracts through packages/shared.",
+        "rationale": "Lets ingestion and processing scale, deploy, and shut down independently without drifting event schemas."
+      }
+    ]
+  },
+  {
+    "id": "nova",
+    "number": "10",
+    "name": "Nova",
+    "category": "AI INFRASTRUCTURE",
+    "description": "An AI-powered incident triage platform that analyzes operational alerts, classifies severity, recommends a responsible team, and evaluates urgency using Cloudflare Clef AI and LangChain's RunnableLambda.",
+    "technologies": [
+      "TypeScript",
+      "Bun",
+      "Hono",
+      "Zod",
+      "Next.js",
+      "LangChain",
+      "Cloudflare Clef"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/nova",
+    "problem": "Operational alerts arrive as unstructured descriptions across monitoring tools, forcing on-call engineers to manually interpret severity, identify the right owning team, and decide whether immediate attention is needed. Keyword-based routing rules are brittle and fail to capture incident context, while ad-hoc LLM integrations that return free-form prose are hard to validate and reliably consume in downstream workflows.",
+    "overview": "Nova is an AI-powered incident triage platform that transforms unstructured operational alerts into structured, actionable classification results. Organized as a Bun workspaces TypeScript monorepo separating the Hono REST API (apps/api), Next.js playground (apps/playground), Cloudflare Clef runnable (packages/clef), triage orchestration (packages/triage), shared Zod schemas (packages/shared), and a reserved database package (packages/database), Nova validates incoming alerts, executes Cloudflare Clef inference through a LangChain RunnableLambda, extracts typed severity/team/urgency answers, and returns consistent JSON responses with structured error handling.",
+    "highlights": [
+      "AI-powered classification across incident titles, descriptions, affected services, environments, alert sources, and metadata",
+      "Structured typed outputs from Cloudflare Clef AI: choice answers for severity (low, medium, high, critical) and team (payments, backend, database, platform), plus noul urgency scores",
+      "LangChain RunnableLambda wrapper (packages/clef) isolating Cloudflare Clef API credentials, requests, and error handling from triage logic",
+      "Threshold-based urgency evaluation comparing Clef's numerical urgency score against a configurable threshold (0.5) to derive a boolean urgent flag",
+      "End-to-end Zod input validation and result schema enforcement shared across packages via packages/shared",
+      "Hono REST API exposing GET /health and POST /incidents/triage with structured 400, 404, and 502 error handling, plus a Next.js playground UI"
+    ],
+    "architecture": {
+      "summary": "Structured as a Bun workspaces TypeScript monorepo, Nova separates HTTP request handling (apps/api) and the incident submission UI (apps/playground) from shared Zod contracts (packages/shared), triage orchestration (packages/triage), and the isolated Cloudflare Clef RunnableLambda integration (packages/clef).",
+      "diagram": "%% Generated by https://gitdiagram.com/yogesh201sits/nova\nflowchart TD\n\nsubgraph group_api[\"API\"]\n  node_nova_startup[\"Nova startup<br/>[index.ts]\"]\n  node_api_server_startup[\"API server startup<br/>[index.ts]\"]\n  node_incident_api[\"Incident API<br/>[app.ts]\"]\nend\n\nsubgraph group_validation[\"Validation\"]\n  node_incident_schemas[\"Incident schemas<br/>[incident.ts]\"]\nend\n\nsubgraph group_triage[\"Triage\"]\n  node_triage_package_entry[\"Triage package entry<br/>[index.ts]\"]\n  node_triage_orchestration[\"Triage orchestration<br/>[triage.ts]\"]\nend\n\nsubgraph group_ai_assessment[\"AI assessment\"]\n  node_clef_runnable[\"Clef runnable<br/>[clef.ts]\"]\nend\n\nnode_incident_reporter((\"Incident reporter\"))\nnode_cloudflare_clef_ai{{\"Cloudflare Clef AI\"}}\n\nnode_incident_reporter -->|\"submits incident\"| node_nova_startup\nnode_nova_startup -->|\"starts server\"| node_api_server_startup\nnode_api_server_startup -->|\"serves requests\"| node_incident_api\nnode_incident_api -->|\"validates alert\"| node_incident_schemas\nnode_incident_api -.->|\"triages alert\"| node_triage_package_entry\nnode_triage_package_entry -->|\"runs triage\"| node_triage_orchestration\nnode_triage_orchestration -->|\"requests assessment\"| node_clef_runnable\nnode_clef_runnable -->|\"assesses incident\"| node_cloudflare_clef_ai\n\nclick node_nova_startup \"https://github.com/yogesh201sits/nova/blob/main/index.ts\"\nclick node_api_server_startup \"https://github.com/yogesh201sits/nova/blob/main/apps/api/src/index.ts\"\nclick node_incident_api \"https://github.com/yogesh201sits/nova/blob/main/apps/api/src/app.ts\"\nclick node_incident_schemas \"https://github.com/yogesh201sits/nova/blob/main/packages/shared/src/incident.ts\"\nclick node_triage_package_entry \"https://github.com/yogesh201sits/nova/blob/main/packages/triage/src/index.ts\"\nclick node_triage_orchestration \"https://github.com/yogesh201sits/nova/blob/main/packages/triage/src/triage.ts\"\nclick node_clef_runnable \"https://github.com/yogesh201sits/nova/blob/main/packages/clef/src/clef.ts\"\n\nclassDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclassDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a\nclass node_nova_startup,node_api_server_startup,node_incident_api toneBlue\nclass node_incident_schemas toneAmber\nclass node_triage_package_entry,node_triage_orchestration toneMint\nclass node_clef_runnable toneRose\nclass node_incident_reporter,node_cloudflare_clef_ai toneIndigo",
+      "layers": [
+        {
+          "name": "API & Playground Surfaces",
+          "role": "Ingestion & UI",
+          "detail": "Hono REST API (apps/api) exposes GET /health and POST /incidents/triage with structured error responses, paired with a Next.js playground (apps/playground) for submitting alerts and viewing classifications."
+        },
+        {
+          "name": "Validation & Triage Orchestration",
+          "role": "Pipeline Core",
+          "detail": "Shared Zod schemas (packages/shared) validate incoming alerts and output shapes, while packages/triage prepares incident context, extracts typed answers, validates categories, and applies the urgency threshold."
+        },
+        {
+          "name": "AI Integration Layer",
+          "role": "Inference Runnable",
+          "detail": "packages/clef wraps Cloudflare Clef inference inside a LangChain RunnableLambda, keeping account credentials, HTTP communication, and upstream error handling isolated from triage logic."
+        }
+      ],
+      "components": [
+        {
+          "name": "Hono REST API",
+          "path": "apps/api",
+          "role": "HTTP API Surface",
+          "summary": "Exposes GET /health and POST /incidents/triage, validating incoming JSON and translating malformed input or upstream failures into structured HTTP responses.",
+          "responsibilities": [
+            "Returns 400 Bad Request for malformed JSON or invalid incident fields",
+            "Returns 404 Not Found for unknown routes and 502 Bad Gateway for AI or processing failures"
+          ]
+        },
+        {
+          "name": "Playground UI",
+          "path": "apps/playground",
+          "role": "Web Interface",
+          "summary": "Next.js interface for submitting test operational alerts and inspecting structured severity, team, urgency, and reasoning results.",
+          "responsibilities": [
+            "Provides interactive submission against the local Hono API",
+            "Displays classified incident output and supporting metadata"
+          ]
+        },
+        {
+          "name": "Triage Orchestration",
+          "path": "packages/triage",
+          "role": "Classification Pipeline",
+          "summary": "Prepares incident context and classification criteria, invokes the Clef runnable, extracts typed answers, checks supported categories, and computes the boolean urgent flag.",
+          "responsibilities": [
+            "Reads answers.severity.choice, answers.team.choice, and answers.urgent.noul",
+            "Evaluates urgent = urgencyScore >= URGENCY_THRESHOLD (0.5) and remains testable independently of external AI calls"
+          ]
+        },
+        {
+          "name": "Cloudflare Clef Runnable",
+          "path": "packages/clef",
+          "role": "AI Integration",
+          "summary": "Encapsulates the Cloudflare Clef inference endpoint inside a reusable LangChain RunnableLambda.",
+          "responsibilities": [
+            "Forwards classification requests with configured Cloudflare account credentials",
+            "Handles missing configuration and unsuccessful upstream API responses"
+          ]
+        },
+        {
+          "name": "Shared Schemas & Types",
+          "path": "packages/shared",
+          "role": "Contracts & Validation",
+          "summary": "Centralizes Zod schemas and TypeScript types enforcing required fields, string limits, default values, and consistent response shapes.",
+          "responsibilities": [
+            "Validates incoming alert payloads before reaching AI inference",
+            "Enforces allowed severity levels and team assignment categories"
+          ]
+        },
+        {
+          "name": "Database Package",
+          "path": "packages/database",
+          "role": "Reserved Persistence",
+          "summary": "Placeholder workspace package reserved for future persistence of classified incidents and triage history."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Typed Classification Answers via Cloudflare Clef",
+        "decision": "Used Clef's typed choice and noul responses for severity, team assignment, and urgency instead of parsing free-form LLM text.",
+        "rationale": "Separates model inference from application-level validation and lets Nova verify category membership and apply a deterministic 0.5 urgency threshold."
+      },
+      {
+        "title": "Isolating AI Inference With LangChain RunnableLambda",
+        "decision": "Wrapped the Cloudflare Clef HTTP request inside a reusable RunnableLambda in packages/clef rather than calling the provider directly from triage code.",
+        "rationale": "Keeps credentials, endpoint communication, and upstream failure handling isolated behind a consistent LangChain runnable interface."
+      },
+      {
+        "title": "Shared Zod Validation & Independent Triage Testing",
+        "decision": "Enforced request and response contracts with Zod in packages/shared and separated triage orchestration into packages/triage.",
+        "rationale": "Rejects malformed alerts before AI calls, returns consistent 400/404/502 API errors, and allows triage logic to be tested without external AI dependencies."
+      }
+    ]
+  },
+  {
+    "id": "structured-output-parser",
+    "number": "11",
+    "name": "Structured Output Parser",
+    "category": "AI INFRASTRUCTURE",
+    "description": "A lightweight, provider-agnostic TypeScript library that generates JSON Schema format instructions from Zod schemas, extracts JSON from LLM responses, parses it, and validates typed results.",
+    "technologies": [
+      "TypeScript",
+      "Bun",
+      "Zod",
+      "JSON Schema"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/structured-output-parser",
+    "problem": "LLMs naturally return unstructured text—often wrapped in Markdown fences or surrounded by conversational prose—while applications require predictable, validated, type-safe objects. Manually extracting JSON, distinguishing extraction failures from syntax or schema errors, and maintaining provider-specific parsing logic duplicates brittle code across projects.",
+    "overview": "Structured Output Parser is a lightweight, provider-agnostic TypeScript library that converts unstructured LLM text responses into validated, type-safe structured data. Given a Zod schema, it generates JSON Schema format instructions to embed in any prompt, then runs a focused extraction → JSON.parse() → Zod validation pipeline with structured error classification via OutputParserException. It has zero LLM provider dependencies—you control the provider, SDK, and prompt, and pass the returned text to the parser.",
+    "highlights": [
+      "Zod → JSON Schema format instructions via fromZodSchema() and fromNamesAndDescriptions() with full z.infer<T> TypeScript type preservation",
+      "Boundary-aware JSON extractor handling plain JSON, Markdown fenced blocks, and JSON embedded inside prose while respecting strings, escaped characters, and nested objects/arrays",
+      "Intentional separation of extraction, native JSON.parse(), and Zod schema validation—with zero silent JSON repair",
+      "Structured OutputParserException exposing distinct error codes: INVALID_FORMAT, INVALID_JSON, and SCHEMA_VALIDATION alongside llmOutput and observation",
+      "Dedicated JsonMarkdownStructuredOutputParser for requesting and parsing Markdown-fenced JSON responses using the same core pipeline",
+      "Provider-agnostic design with unit, type, edge-case, and real Groq integration tests under Bun"
+    ],
+    "architecture": {
+      "summary": "A deliberately minimal class hierarchy centered on BaseOutputParser with two concrete parsers—StructuredOutputParser and JsonMarkdownStructuredOutputParser—backed by JSON Schema generation, a boundary-aware JSON extractor, native JSON.parse(), Zod validation, and OutputParserException.",
+      "diagram": "flowchart TD\n\nsubgraph group_entry[\"Package Entry\"]\n  node_index[\"Public exports<br/>[index.ts]\"]\nend\n\nsubgraph group_parsers[\"Output Parsers\"]\n  node_base[\"BaseOutputParser<br/>[base.ts]\"]\n  node_structured[\"StructuredOutputParser<br/>[structured.ts]\"]\n  node_markdown[\"JsonMarkdownStructuredOutputParser<br/>[json-markdown.ts]\"]\nend\n\nsubgraph group_pipeline[\"Processing Pipeline\"]\n  node_schema[\"Zod Schema &<br/>zod-to-json-schema\"]\n  node_extractor[\"JSON Extractor<br/>[json-extractor.ts]\"]\n  node_json_parse[\"Native JSON.parse()\"]\n  node_validation[\"Zod Schema Validation\"]\nend\n\nsubgraph group_errors[\"Error Reporting\"]\n  node_exception[\"OutputParserException<br/>[output-parser.ts]\"]\nend\n\nnode_llm((\"Any LLM Provider\"))\nnode_result((\"Typed Result T\"))\n\nnode_index -->|\"exports\"| node_structured\nnode_index -->|\"exports\"| node_markdown\nnode_index -->|\"exports\"| node_exception\nnode_base -->|\"extended by\"| node_structured\nnode_base -->|\"extended by\"| node_markdown\nnode_structured -->|\"converts\"| node_schema\nnode_markdown -->|\"reuses\"| node_structured\nnode_schema -.->|\"format instructions\"| node_llm\nnode_llm -.->|\"text response\"| node_extractor\nnode_extractor -->|\"extracted JSON\"| node_json_parse\nnode_json_parse -->|\"parsed value\"| node_validation\nnode_validation -->|\"valid\"| node_result\nnode_extractor -.->|\"INVALID_FORMAT\"| node_exception\nnode_json_parse -.->|\"INVALID_JSON\"| node_exception\nnode_validation -.->|\"SCHEMA_VALIDATION\"| node_exception\n\nclick node_index \"https://github.com/yogesh201sits/structured-output-parser/blob/main/src/index.ts\"\nclick node_base \"https://github.com/yogesh201sits/structured-output-parser/blob/main/src/output-parsers/base.ts\"\nclick node_structured \"https://github.com/yogesh201sits/structured-output-parser/blob/main/src/output-parsers/structured.ts\"\nclick node_markdown \"https://github.com/yogesh201sits/structured-output-parser/blob/main/src/output-parsers/json-markdown.ts\"\nclick node_extractor \"https://github.com/yogesh201sits/structured-output-parser/blob/main/src/utils/json-extractor.ts\"\nclick node_exception \"https://github.com/yogesh201sits/structured-output-parser/blob/main/src/errors/output-parser.ts\"\n\nclassDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclass node_index toneAmber\nclass node_base,node_structured,node_markdown toneBlue\nclass node_schema,node_extractor,node_json_parse,node_validation toneMint\nclass node_exception toneRose\nclass node_llm,node_result toneIndigo",
+      "layers": [
+        {
+          "name": "Parser Interface & Implementations",
+          "role": "Public API",
+          "detail": "BaseOutputParser defines parse() and getFormatInstructions(), implemented by StructuredOutputParser and JsonMarkdownStructuredOutputParser."
+        },
+        {
+          "name": "Extraction, Parsing & Validation",
+          "role": "Core Pipeline",
+          "detail": "Converts Zod schemas to JSON Schema instructions, locates JSON safely inside text or Markdown fences, runs native JSON.parse(), and validates with Zod."
+        },
+        {
+          "name": "Structured Error Reporting",
+          "role": "Failure Classification",
+          "detail": "OutputParserException distinguishes INVALID_FORMAT, INVALID_JSON, and SCHEMA_VALIDATION failures with the raw llmOutput and observation."
+        }
+      ],
+      "components": [
+        {
+          "name": "BaseOutputParser",
+          "path": "src/output-parsers/base.ts",
+          "role": "Abstract Interface",
+          "summary": "Defines the shared contract (parse(text) and getFormatInstructions()) implemented by all output parsers."
+        },
+        {
+          "name": "StructuredOutputParser",
+          "path": "src/output-parsers/structured.ts",
+          "role": "Core Parser",
+          "summary": "Generates JSON Schema instructions from Zod schemas (via fromZodSchema or fromNamesAndDescriptions) and orchestrates extraction, parsing, and validation.",
+          "responsibilities": [
+            "Preserves full z.infer<T> TypeScript types without manual casting",
+            "Works identically with any LLM provider that returns text"
+          ]
+        },
+        {
+          "name": "JsonMarkdownStructuredOutputParser",
+          "path": "src/output-parsers/json-markdown.ts",
+          "role": "Markdown Parser",
+          "summary": "Specializes format instructions to request JSON inside a Markdown code block while reusing the exact same extraction, parsing, and validation pipeline."
+        },
+        {
+          "name": "JSON Extractor",
+          "path": "src/utils/json-extractor.ts",
+          "role": "Boundary Scanner",
+          "summary": "Locates complete JSON objects and arrays inside plain text, Markdown fences, or surrounding prose.",
+          "responsibilities": [
+            "Tracks object/array nesting, string boundaries, and escaped characters",
+            "Prevents braces inside string literals from breaking structural boundaries"
+          ]
+        },
+        {
+          "name": "OutputParserException",
+          "path": "src/errors/output-parser.ts",
+          "role": "Error Model",
+          "summary": "Reports structured failure codes (INVALID_FORMAT, INVALID_JSON, SCHEMA_VALIDATION) along with message, llmOutput, and observation."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Provider-Agnostic Scope With Zero LLM Dependencies",
+        "decision": "Kept LLM clients, retries, streaming, tool calling, and agent abstractions out of the core package, exposing Groq only in examples/ and tests/integration/.",
+        "rationale": "Keeps the library small, predictable, and reusable across Groq, OpenAI, Anthropic, Gemini, Ollama, or custom endpoints."
+      },
+      {
+        "title": "Separate Extraction, Native JSON.parse(), and Zod Validation",
+        "decision": "Kept JSON boundary extraction, syntax parsing, and schema validation as distinct stages with no automatic JSON repair.",
+        "rationale": "Produces unambiguous error codes (INVALID_FORMAT vs INVALID_JSON vs SCHEMA_VALIDATION) instead of silently masking malformed model outputs."
+      },
+      {
+        "title": "Boundary-Aware Extraction Instead of Naive Regexes",
+        "decision": "Built a dedicated JSON extractor that tracks nesting depth, string literals, escape sequences, and Markdown code blocks.",
+        "rationale": "Prevents braces inside strings (e.g. \"Use {value} here\") or trailing prose from corrupting extracted payloads."
       }
     ]
   }
