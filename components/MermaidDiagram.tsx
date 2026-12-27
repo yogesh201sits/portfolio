@@ -55,11 +55,11 @@ export default function MermaidDiagram({
           fontFamily: 'var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif',
           themeVariables: {
             fontSize: '12px',
-            lineColor: '#8a829e',
-            textColor: '#1e1b2e',
-            clusterBkg: '#efe9fa',
-            clusterBorder: 'rgba(100, 92, 130, 0.18)',
-            edgeLabelBackground: 'rgba(241, 234, 251, 0.88)',
+            lineColor: '#7d7569',
+            textColor: '#171717',
+            clusterBkg: '#efeae2',
+            clusterBorder: 'rgba(23, 23, 23, 0.14)',
+            edgeLabelBackground: 'rgba(247, 244, 239, 0.92)',
           },
           flowchart: {
             curve: 'basis',
@@ -76,7 +76,7 @@ export default function MermaidDiagram({
             <defs>
               <filter id="${safeId}-neu" x="-25%" y="-25%" width="150%" height="150%">
                 <feDropShadow dx="-4" dy="-4" stdDeviation="4" flood-color="#ffffff" flood-opacity="0.92" result="light" />
-                <feDropShadow dx="5" dy="6" stdDeviation="5" flood-color="#2c244d" flood-opacity="0.2" result="dark" />
+                <feDropShadow dx="5" dy="6" stdDeviation="5" flood-color="#2b251c" flood-opacity="0.16" result="dark" />
                 <feMerge>
                   <feMergeNode in="dark" />
                   <feMergeNode in="light" />
@@ -84,28 +84,28 @@ export default function MermaidDiagram({
                 </feMerge>
               </filter>
               <linearGradient id="${safeId}-blue" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#f2f6ff" />
-                <stop offset="100%" stop-color="#d7e4fc" />
+                <stop offset="0%" stop-color="#f4f7fa" />
+                <stop offset="100%" stop-color="#d6e2ec" />
               </linearGradient>
               <linearGradient id="${safeId}-amber" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fffaf0" />
-                <stop offset="100%" stop-color="#f5e6c8" />
+                <stop offset="0%" stop-color="#fbf6ec" />
+                <stop offset="100%" stop-color="#ebd7b7" />
               </linearGradient>
               <linearGradient id="${safeId}-mint" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#f1faf5" />
-                <stop offset="100%" stop-color="#d6ebe0" />
+                <stop offset="0%" stop-color="#f1f7f3" />
+                <stop offset="100%" stop-color="#cfe3d6" />
               </linearGradient>
               <linearGradient id="${safeId}-rose" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fff2f6" />
-                <stop offset="100%" stop-color="#f4d4df" />
+                <stop offset="0%" stop-color="#fdf2f0" />
+                <stop offset="100%" stop-color="#f0cec8" />
               </linearGradient>
               <linearGradient id="${safeId}-indigo" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#f4f1ff" />
-                <stop offset="100%" stop-color="#dcd4fc" />
+                <stop offset="0%" stop-color="#f4f2f8" />
+                <stop offset="100%" stop-color="#dad4e6" />
               </linearGradient>
               <linearGradient id="${safeId}-neutral" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#ffffff" />
-                <stop offset="100%" stop-color="#e9e4f5" />
+                <stop offset="100%" stop-color="#e8e2d8" />
               </linearGradient>
             </defs>
           `;
@@ -249,23 +249,51 @@ export default function MermaidDiagram({
           ry: 18px !important;
           stroke-width: 1px !important;
           filter: drop-shadow(-3px -3px 6px rgba(255, 255, 255, 0.75))
-                  drop-shadow(4px 5px 12px rgba(46, 38, 82, 0.08));
+                  drop-shadow(4px 5px 12px rgba(43, 37, 28, 0.08));
         }
-        .mercy-mermaid-canvas #${safeId} [id*="group_dashboard"] > rect {
-          fill: rgba(244, 214, 224, 0.72) !important;
-          stroke: rgba(190, 130, 150, 0.28) !important;
+        /* Slate Sky subgraphs */
+        .mercy-mermaid-canvas #${safeId} [id*="group_runtime_core"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_python_sdk"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_workflow_definition"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_memory_interface"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_workspace"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_project_workspace"] > rect {
+          fill: rgba(214, 226, 236, 0.52) !important;
+          stroke: rgba(98, 125, 148, 0.28) !important;
         }
-        .mercy-mermaid-canvas #${safeId} [id*="group_api_sdk"] > rect {
-          fill: rgba(212, 234, 221, 0.72) !important;
-          stroke: rgba(110, 160, 130, 0.28) !important;
+        /* Warm Sand subgraphs */
+        .mercy-mermaid-canvas #${safeId} [id*="group_adapters_storage"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_trace_processing"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_control_plane"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_memory_processing"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_editing"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_backend_generation"] > rect {
+          fill: rgba(235, 215, 183, 0.52) !important;
+          stroke: rgba(168, 133, 82, 0.28) !important;
         }
-        .mercy-mermaid-canvas #${safeId} [id*="group_runtime_core"] > rect {
-          fill: rgba(216, 229, 252, 0.72) !important;
-          stroke: rgba(120, 145, 200, 0.28) !important;
+        /* Muted Sage subgraphs */
+        .mercy-mermaid-canvas #${safeId} [id*="group_api_sdk"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_api_backend"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_scheduling_and_execution"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_persistence"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_cover_images"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_live_backend"] > rect {
+          fill: rgba(207, 227, 214, 0.52) !important;
+          stroke: rgba(96, 138, 112, 0.28) !important;
         }
-        .mercy-mermaid-canvas #${safeId} [id*="group_adapters_storage"] > rect {
-          fill: rgba(249, 235, 206, 0.72) !important;
-          stroke: rgba(185, 150, 95, 0.28) !important;
+        /* Soft Coral subgraphs */
+        .mercy-mermaid-canvas #${safeId} [id*="group_dashboard"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_dashboard_ui"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_operations_dashboard"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_retrieval"] > rect,
+        .mercy-mermaid-canvas #${safeId} [id*="group_publishing"] > rect {
+          fill: rgba(240, 206, 200, 0.52) !important;
+          stroke: rgba(186, 112, 102, 0.28) !important;
+        }
+        /* Warm Stone-Lavender subgraphs */
+        .mercy-mermaid-canvas #${safeId} [id*="group_data_auth"] > rect {
+          fill: rgba(218, 212, 230, 0.52) !important;
+          stroke: rgba(124, 112, 150, 0.28) !important;
         }
         .mercy-mermaid-canvas #${safeId} .cluster-label .nodeLabel {
           font-family: var(--font-plex-mono), ui-monospace, monospace !important;
@@ -273,25 +301,25 @@ export default function MermaidDiagram({
           font-weight: 500 !important;
           letter-spacing: 0.12em !important;
           text-transform: uppercase !important;
-          color: rgba(30, 27, 46, 0.55) !important;
+          color: rgba(23, 23, 23, 0.55) !important;
         }
         .mercy-mermaid-canvas #${safeId} .node .nodeLabel {
           font-size: 11.5px !important;
           font-weight: 600 !important;
           line-height: 1.4 !important;
-          color: #1e1b2e !important;
+          color: #171717 !important;
         }
         .mercy-mermaid-canvas #${safeId} .edgePath .path {
-          stroke: #8c82a0 !important;
+          stroke: #857b6f !important;
           stroke-width: 1.35px !important;
         }
         .mercy-mermaid-canvas #${safeId} .edgeLabel {
           font-family: var(--font-plex-mono), ui-monospace, monospace !important;
           font-size: 9.5px !important;
-          color: #5b536e !important;
+          color: #575047 !important;
         }
         .mercy-mermaid-canvas #${safeId} .edgeLabel rect {
-          fill: rgba(241, 234, 251, 0.85) !important;
+          fill: rgba(247, 244, 239, 0.92) !important;
           rx: 4px;
         }
         .mercy-mermaid-canvas #${safeId} a:hover .node {
@@ -300,7 +328,7 @@ export default function MermaidDiagram({
       `}</style>
 
       {/* Compact inline preview box */}
-      <div className="mt-7 overflow-hidden rounded-2xl border border-[#171717]/10 bg-[#f1eafb] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
+      <div className="mt-7 overflow-hidden rounded-2xl border border-[#171717]/10 bg-[#f7f4ef] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#171717]/10 bg-white/70 px-4 py-2.5 backdrop-blur-sm">
           <div className="flex items-center gap-2.5">
             <span className="h-2 w-2 rounded-full bg-[#fc8a7d]" aria-hidden="true" />
@@ -385,7 +413,7 @@ export default function MermaidDiagram({
           role="dialog"
           aria-modal="true"
           aria-label={`${title} full screen view`}
-          className="fixed inset-0 z-50 flex flex-col bg-[#f1eafb]/98 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex flex-col bg-[#f7f4ef]/98 backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#171717]/10 bg-white/80 px-5 py-3 backdrop-blur-sm">
             <div className="flex items-center gap-2.5">
