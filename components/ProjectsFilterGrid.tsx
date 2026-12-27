@@ -8,18 +8,44 @@ interface ProjectsFilterGridProps {
   projects: Project[];
 }
 
-export default function ProjectsFilterGrid({ projects }: ProjectsFilterGridProps) {
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+const FILTER_GROUPS: { id: string; label: string; categories: string[] }[] = [
+  { id: 'ALL', label: 'ALL', categories: [] },
+  {
+    id: 'INFRASTRUCTURE',
+    label: 'INFRASTRUCTURE',
+    categories: ['AI INFRASTRUCTURE', 'WORKFLOW INFRASTRUCTURE'],
+  },
+  {
+    id: 'AI & TOOLS',
+    label: 'AI & TOOLS',
+    categories: ['AI OBSERVABILITY', 'AI CODING AGENT'],
+  },
+  {
+    id: 'APPS',
+    label: 'APPS',
+    categories: ['PRODUCTIVITY'],
+  },
+];
 
-  const categories = useMemo(() => {
-    const unique = Array.from(new Set(projects.map((p) => p.category)));
-    return ['ALL', ...unique];
+export default function ProjectsFilterGrid({ projects }: ProjectsFilterGridProps) {
+  const [selectedGroup, setSelectedGroup] = useState<string>('ALL');
+
+  const filterOptions = useMemo(() => {
+    return FILTER_GROUPS.map((group) => {
+      const count =
+        group.id === 'ALL'
+          ? projects.length
+          : projects.filter((p) => group.categories.includes(p.category)).length;
+      return { ...group, count };
+    }).filter((group) => group.id === 'ALL' || group.count > 0);
   }, [projects]);
 
   const filteredProjects = useMemo(() => {
-    if (selectedCategory === 'ALL') return projects;
-    return projects.filter((project) => project.category === selectedCategory);
-  }, [projects, selectedCategory]);
+    if (selectedGroup === 'ALL') return projects;
+    const active = FILTER_GROUPS.find((g) => g.id === selectedGroup);
+    if (!active) return projects;
+    return projects.filter((project) => active.categories.includes(project.category));
+  }, [projects, selectedGroup]);
 
   return (
     <div>
@@ -30,18 +56,14 @@ export default function ProjectsFilterGrid({ projects }: ProjectsFilterGridProps
           aria-label="Filter projects by category"
           className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/75 bg-[#f7f4ef]/65 p-1.5 shadow-[0_18px_40px_-24px_rgba(23,23,23,0.3),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl"
         >
-          {categories.map((category) => {
-            const isActive = selectedCategory === category;
-            const count =
-              category === 'ALL'
-                ? projects.length
-                : projects.filter((p) => p.category === category).length;
+          {filterOptions.map((group) => {
+            const isActive = selectedGroup === group.id;
 
             return (
               <button
-                key={category}
+                key={group.id}
                 type="button"
-                onClick={() => setSelectedCategory(category)}
+                onClick={() => setSelectedGroup(group.id)}
                 aria-pressed={isActive}
                 className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc8a7d] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f0ece6] ${
                   isActive
@@ -49,13 +71,13 @@ export default function ProjectsFilterGrid({ projects }: ProjectsFilterGridProps
                     : 'border-transparent bg-transparent text-[#171717]/65 hover:border-[#171717]/10 hover:bg-white/75 hover:text-[#171717] hover:shadow-[0_6px_16px_-10px_rgba(23,23,23,0.22)]'
                 }`}
               >
-                <span>{category}</span>
+                <span>{group.label}</span>
                 <span
                   className={`text-[10px] ${
                     isActive ? 'text-[#fc8a7d]' : 'text-[#171717]/40'
                   }`}
                 >
-                  {String(count).padStart(2, '0')}
+                  {String(group.count).padStart(2, '0')}
                 </span>
               </button>
             );

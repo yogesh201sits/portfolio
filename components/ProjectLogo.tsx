@@ -11,6 +11,13 @@ const IMAGE_LOGOS: Record<string, string> = {
   orbit: '/logos/orbit.png',
   persista: '/logos/persista.png',
   endpointx: '/logos/endpointx.png',
+  rill: '/logos/rill.png',
+  deltacode: '/logos/deltacode.png',
+  dono: '/logos/dono.png',
+  streamlog: '/logos/streamlog.png',
+  obsidia: '/logos/obsidia.png',
+  nova: '/logos/nova.png',
+  'structured-output-parser': '/logos/structured-output-parser.png',
 };
 
 export default function ProjectLogo({
@@ -75,24 +82,6 @@ export default function ProjectLogo({
   };
 
   switch (projectId) {
-    case 'obsidia':
-      return (
-        <svg {...shared}>
-          <path
-            d="M24 10L34 19L29 36H19L14 19L24 10Z"
-            stroke="#f0ece6"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M24 10V36M14 19H34"
-            stroke="#fc8a7d"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-
     default:
       return (
         <svg {...shared}>
