@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowUpRight, Layers, Cpu, Wrench, Target, LayoutGrid } from
 import ArchitectureComponents from '@/components/ArchitectureComponents';
 import MermaidDiagram from '@/components/MermaidDiagram';
 import ProjectLogo from '@/components/ProjectLogo';
+import TechLogo from '@/components/TechLogo';
 import TechnicalNotes from '@/components/TechnicalNotes';
 import {
   getAllProjects,
@@ -187,9 +188,10 @@ async function ProjectDetails({
           {project.technologies.map((tech) => (
             <li
               key={tech}
-              className="rounded-lg border border-[#171717]/12 bg-white/60 px-3.5 py-2 font-mono text-xs font-medium tracking-[0.04em] text-[#171717]"
+              className="inline-flex items-center gap-2 rounded-lg border border-[#171717]/12 bg-white/60 px-3.5 py-2 font-mono text-xs font-medium tracking-[0.04em] text-[#171717]"
             >
-              {tech}
+              <TechLogo name={tech} size={16} />
+              <span>{tech}</span>
             </li>
           ))}
         </ul>
