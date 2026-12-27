@@ -1,5 +1,6 @@
 import { FadeInView, StaggerGroup, StaggerItem } from './HomeMotion';
 import SkillCapsule3D, { type SkillSceneVariant } from './SkillCapsule3D';
+import TechLogo from './TechLogo';
 
 interface SkillGroup {
   index: string;
@@ -35,14 +36,14 @@ const SKILL_GROUPS: SkillGroup[] = [
     index: '04',
     category: 'DATABASES',
     left: ['PostgreSQL', 'MongoDB'],
-    right: ['MySQL', 'Redis'],
+    right: ['MySQL', 'ChromaDB'],
     variant: 'database',
   },
   {
     index: '05',
     category: 'TOOLS',
     left: ['Git', 'GitHub'],
-    right: ['Docker', 'Bun'],
+    right: ['Docker', 'MCP'],
     variant: 'tools',
   },
   {
@@ -56,10 +57,13 @@ const SKILL_GROUPS: SkillGroup[] = [
 
 function SkillTokens({ items }: { items: string[] }) {
   return (
-    <span className="inline-flex flex-wrap items-baseline justify-center gap-x-2 sm:gap-x-3.5">
+    <span className="inline-flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3.5">
       {items.map((item, idx) => (
-        <span key={item} className="inline-flex items-baseline gap-x-2 sm:gap-x-3.5">
-          <span>{item}</span>
+        <span key={item} className="inline-flex items-center gap-x-2 sm:gap-x-3.5">
+          <span className="inline-flex items-center gap-x-1.5 sm:gap-x-2">
+            <TechLogo name={item} size="0.78em" />
+            <span>{item}</span>
+          </span>
           {idx < items.length - 1 && (
             <span aria-hidden="true" className="text-[#fc8a7d]">
               ·
