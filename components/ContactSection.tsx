@@ -4,7 +4,8 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Check, Copy, FileText, Mail } from 'lucide-react';
-import { AmbientFloat, EASE_EDITORIAL, FadeInView } from './HomeMotion';
+import { EASE_EDITORIAL, FadeInView } from './HomeMotion';
+import RooftopCafeBackdrop from './RooftopCafeBackdrop';
 
 const EMAIL = 'jamdadeyogesh40@gmail.com';
 
@@ -118,6 +119,34 @@ const ROPE_BULBS = [
   { x: 1325, y: 31, cord: 10 },
 ] as const;
 
+// Only a few hanging bulbs softly flicker like real cafe string lights
+const ROPE_FLICKER_CONFIG: Record<
+  number,
+  { glow: number[]; bulb: number[]; times: number[]; duration: number; delay: number }
+> = {
+  2: {
+    glow: [0.84, 0.84, 0.28, 0.82, 0.42, 0.84, 0.84],
+    bulb: [1, 1, 0.55, 1, 0.68, 1, 1],
+    times: [0, 0.68, 0.72, 0.76, 0.8, 0.84, 1],
+    duration: 5.4,
+    delay: 0.4,
+  },
+  6: {
+    glow: [0.84, 0.84, 0.34, 0.84, 0.84, 0.52, 0.84],
+    bulb: [1, 1, 0.62, 1, 1, 0.76, 1],
+    times: [0, 0.42, 0.46, 0.5, 0.82, 0.86, 1],
+    duration: 7.2,
+    delay: 1.8,
+  },
+  9: {
+    glow: [0.84, 0.84, 0.22, 0.78, 0.3, 0.84, 0.84],
+    bulb: [1, 1, 0.48, 0.94, 0.58, 1, 1],
+    times: [0, 0.56, 0.59, 0.62, 0.66, 0.71, 1],
+    duration: 6.3,
+    delay: 0.9,
+  },
+};
+
 export default function ContactSection() {
   const [copied, setCopied] = useState(false);
 
@@ -135,20 +164,20 @@ export default function ContactSection() {
     <section
       id="contact"
       aria-labelledby="contact-heading"
-      className="relative overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 lg:px-[6vw]"
+      className="relative flex flex-col justify-between overflow-hidden border-t border-[#171717]/10 bg-[#f0ece6] px-6 py-20 text-[#171717] sm:px-10 sm:py-28 md:min-h-[620px] lg:min-h-[680px] lg:px-[6vw]"
     >
-      {/* Ambient lighting, dot grid, sculpted shapes & minimal coding vectors */}
+      {/* Ambient lighting, minimal rooftop cafe vector scene, fairy orbs & steaming mug */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {/* Subtle masked dot grid */}
         <div
-          className="absolute inset-0 opacity-[0.45]"
+          className="absolute inset-0 opacity-[0.4]"
           style={{
             backgroundImage: 'radial-gradient(rgba(23, 23, 23, 0.14) 1px, transparent 1px)',
             backgroundSize: '28px 28px',
             maskImage:
-              'radial-gradient(ellipse 88% 78% at 50% 50%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)',
+              'radial-gradient(ellipse 88% 78% at 50% 45%, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.28) 55%, transparent 100%)',
             WebkitMaskImage:
-              'radial-gradient(ellipse 88% 78% at 50% 50%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)',
+              'radial-gradient(ellipse 88% 78% at 50% 45%, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.28) 55%, transparent 100%)',
           }}
         />
 
@@ -168,6 +197,9 @@ export default function ContactSection() {
           }}
         />
 
+        {/* Minimal vector rooftop café scene */}
+        <RooftopCafeBackdrop />
+
         <svg
           className="absolute inset-0 h-full w-full"
           viewBox="0 0 1440 700"
@@ -182,22 +214,10 @@ export default function ContactSection() {
               <stop offset="100%" stopColor="#e4786b" stopOpacity="0.68" />
             </radialGradient>
 
-            <linearGradient id="cnt-coral-soft" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fff7f4" stopOpacity="0.72" />
-              <stop offset="50%" stopColor="#fc8a7d" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#d9584a" stopOpacity="0.14" />
-            </linearGradient>
-
             <linearGradient id="cnt-ring-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
               <stop offset="45%" stopColor="#fc8a7d" stopOpacity="0.58" />
               <stop offset="100%" stopColor="#e06b5e" stopOpacity="0.2" />
-            </linearGradient>
-
-            <linearGradient id="cnt-trace" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#fc8a7d" stopOpacity="0.34" />
-              <stop offset="48%" stopColor="#171717" stopOpacity="0.1" />
-              <stop offset="100%" stopColor="#fc8a7d" stopOpacity="0.32" />
             </linearGradient>
 
             <filter id="cnt-shadow-coral" x="-35%" y="-35%" width="170%" height="170%">
@@ -218,57 +238,8 @@ export default function ContactSection() {
             </radialGradient>
           </defs>
 
-          {/* Subtle curved routing path connecting left & right spheres */}
-          <path
-            d="M 134 548 C 390 618, 690 540, 880 390 S 1150 245, 1245 208"
-            stroke="url(#cnt-trace)"
-            strokeWidth="1.25"
-            strokeDasharray="5 8"
-            strokeLinecap="round"
-          />
-          <circle cx="385" cy="576" r="3.5" fill="#171717" fillOpacity="0.14" />
-          <circle cx="880" cy="390" r="4" fill="#fc8a7d" fillOpacity="0.45" />
-          <motion.circle
-            cx="880"
-            cy="390"
-            r="9"
-            stroke="#fc8a7d"
-            strokeWidth="1.2"
-            initial={{ scale: 0.7, opacity: 0.55 }}
-            animate={{ scale: 1.75, opacity: 0 }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeOut' }}
-            style={{ transformOrigin: '880px 390px' }}
-          />
-
-          {/* Subtle editorial crosshair registration marks */}
-          <g stroke="#171717" strokeOpacity="0.16" strokeWidth="1" strokeLinecap="round">
-            <path d="M 328 118 v 12 M 322 124 h 12" />
-            <path d="M 748 92 v 10 M 743 97 h 10" />
-            <path d="M 1052 586 v 12 M 1046 592 h 12" />
-            <path d="M 488 612 v 10 M 483 617 h 10" />
-          </g>
-
-          {/* Subtle framing arc around the right-side avatar space */}
-          <circle
-            cx="1015"
-            cy="355"
-            r="168"
-            stroke="#171717"
-            strokeOpacity="0.065"
-            strokeWidth="1"
-            strokeDasharray="3 9"
-          />
-          <circle
-            cx="1015"
-            cy="355"
-            r="204"
-            stroke="#fc8a7d"
-            strokeOpacity="0.18"
-            strokeWidth="1"
-          />
-
-          {/* Cozy steaming pixel coffee mug in bottom-right negative space */}
-          <g transform="translate(1224 470)" shapeRendering="crispEdges">
+          {/* Cozy steaming pixel coffee mug resting on the rooftop café bistro table */}
+          <g transform="translate(1224 412)" shapeRendering="crispEdges">
             {/* Subtle ground shadow */}
             <rect x="6" y="76" width="60" height="4" fill="#171717" fillOpacity="0.1" />
             <rect x="12" y="80" width="48" height="2" fill="#171717" fillOpacity="0.06" />
@@ -324,29 +295,19 @@ export default function ContactSection() {
             <rect x="62" y="38" width="5" height="20" fill="#e5dbd0" fillOpacity="0.25" />
           </g>
 
-          {/* Subtle monospace coordinate/status micro-labels */}
-          <text
-            x="1210"
-            y="580"
-            fill="#171717"
-            fillOpacity="0.2"
-            fontFamily="var(--font-plex-mono), monospace"
-            fontSize="9.5"
-            letterSpacing="0.18em"
-          >
-            EOF
-          </text>
-          <text
-            x="292"
-            y="632"
-            fill="#171717"
-            fillOpacity="0.16"
-            fontFamily="var(--font-plex-mono), monospace"
-            fontSize="9"
-            letterSpacing="0.16em"
-          >
-            {'PING 12ms'}
-          </text>
+          {/* Static waving avatar locked directly onto the rooftop terrace floor (desktop) */}
+          <g className="hidden md:block">
+            <ellipse cx="980" cy="566" rx="56" ry="6" fill="#171717" fillOpacity="0.14" />
+            <image
+              href="/contact-avatar.png"
+              x="892"
+              y="236"
+              width="206"
+              height="331"
+              preserveAspectRatio="xMidYMax meet"
+              style={{ imageRendering: 'pixelated' }}
+            />
+          </g>
 
           {/* Two glossy lit coral spheres + orbital ring & yellow fairy lights */}
           <motion.g
@@ -619,6 +580,7 @@ export default function ContactSection() {
           {ROPE_BULBS.map((bulb, i) => {
             const capY = bulb.y + bulb.cord;
             const glassY = capY + 11.5;
+            const flicker = ROPE_FLICKER_CONFIG[i];
             return (
               <g key={`rb-${i}`}>
                 {/* Tied cord & loop */}
@@ -634,13 +596,31 @@ export default function ContactSection() {
                 <circle cx={bulb.x} cy={bulb.y} r="2" fill="#5c4428" fillOpacity="0.7" />
 
                 {/* Warm radial glow */}
-                <circle
-                  cx={bulb.x}
-                  cy={glassY}
-                  r="25"
-                  fill="url(#cnt-rope-glow)"
-                  opacity={0.84}
-                />
+                {flicker ? (
+                  <motion.circle
+                    cx={bulb.x}
+                    cy={glassY}
+                    r="25"
+                    fill="url(#cnt-rope-glow)"
+                    initial={{ opacity: 0.84 }}
+                    animate={{ opacity: flicker.glow }}
+                    transition={{
+                      duration: flicker.duration,
+                      delay: flicker.delay,
+                      times: flicker.times,
+                      repeat: Infinity,
+                      ease: 'linear',
+                    }}
+                  />
+                ) : (
+                  <circle
+                    cx={bulb.x}
+                    cy={glassY}
+                    r="25"
+                    fill="url(#cnt-rope-glow)"
+                    opacity={0.84}
+                  />
+                )}
 
                 {/* Bulb socket cap */}
                 <rect
@@ -660,25 +640,70 @@ export default function ContactSection() {
                   strokeWidth="0.7"
                 />
 
-                {/* Glass globe */}
-                <circle
-                  cx={bulb.x}
-                  cy={glassY}
-                  r="7.4"
-                  fill="url(#cnt-rope-bulb-glass)"
-                  stroke="#d9941e"
-                  strokeOpacity="0.45"
-                  strokeWidth="0.7"
-                />
-                {/* Tiny bright filament core & specular dot */}
-                <path
-                  d={`M ${bulb.x - 2} ${glassY - 1} Q ${bulb.x} ${glassY + 2.2} ${bulb.x + 2} ${glassY - 1}`}
-                  stroke="#fffef5"
-                  strokeWidth="1.1"
-                  strokeLinecap="round"
-                  fill="none"
-                />
-                <circle cx={bulb.x - 2.4} cy={glassY - 3} r="1.4" fill="#ffffff" fillOpacity="0.75" />
+                {/* Glass globe, filament & specular highlight */}
+                {flicker ? (
+                  <motion.g
+                    initial={{ opacity: 1 }}
+                    animate={{ opacity: flicker.bulb }}
+                    transition={{
+                      duration: flicker.duration,
+                      delay: flicker.delay,
+                      times: flicker.times,
+                      repeat: Infinity,
+                      ease: 'linear',
+                    }}
+                  >
+                    <circle
+                      cx={bulb.x}
+                      cy={glassY}
+                      r="7.4"
+                      fill="url(#cnt-rope-bulb-glass)"
+                      stroke="#d9941e"
+                      strokeOpacity="0.45"
+                      strokeWidth="0.7"
+                    />
+                    <path
+                      d={`M ${bulb.x - 2} ${glassY - 1} Q ${bulb.x} ${glassY + 2.2} ${bulb.x + 2} ${glassY - 1}`}
+                      stroke="#fffef5"
+                      strokeWidth="1.1"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                    <circle
+                      cx={bulb.x - 2.4}
+                      cy={glassY - 3}
+                      r="1.4"
+                      fill="#ffffff"
+                      fillOpacity="0.75"
+                    />
+                  </motion.g>
+                ) : (
+                  <>
+                    <circle
+                      cx={bulb.x}
+                      cy={glassY}
+                      r="7.4"
+                      fill="url(#cnt-rope-bulb-glass)"
+                      stroke="#d9941e"
+                      strokeOpacity="0.45"
+                      strokeWidth="0.7"
+                    />
+                    <path
+                      d={`M ${bulb.x - 2} ${glassY - 1} Q ${bulb.x} ${glassY + 2.2} ${bulb.x + 2} ${glassY - 1}`}
+                      stroke="#fffef5"
+                      strokeWidth="1.1"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                    <circle
+                      cx={bulb.x - 2.4}
+                      cy={glassY - 3}
+                      r="1.4"
+                      fill="#ffffff"
+                      fillOpacity="0.75"
+                    />
+                  </>
+                )}
               </g>
             );
           })}
@@ -690,14 +715,15 @@ export default function ContactSection() {
         <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#171717]/45">
           05 / CONTACT
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35">
+        <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/45 md:pr-44">
           GET IN TOUCH
         </span>
       </FadeInView>
 
       {/* Main content */}
-      <div className="relative z-10 mx-auto mt-12 flex max-w-6xl flex-col items-start gap-10 sm:mt-16 md:flex-row md:items-center md:gap-20 lg:gap-28">
+      <div className="relative z-10 mx-auto mt-12 flex w-full max-w-6xl flex-col items-start gap-10 sm:mt-16 md:flex-row md:items-center md:gap-20 lg:gap-28">
         <FadeInView y={22} duration={0.65}>
+          <div className="md:-translate-y-12 lg:-translate-y-14">
           <h2
             id="contact-heading"
             className="text-[clamp(2.25rem,4.5vw,4rem)] font-semibold leading-[0.95] tracking-[-0.045em] text-[#171717]"
@@ -769,47 +795,46 @@ export default function ContactSection() {
                 href={social.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#171717]/55 transition-colors duration-200 hover:text-[#171717]"
+                className="group inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#171717]/85 transition-colors duration-200 hover:text-[#171717]"
               >
-                <span className="text-[#171717]/45 transition-colors duration-200 group-hover:text-[#fc8a7d]">
+                <span className="text-[#171717]/75 transition-colors duration-200 group-hover:text-[#fc8a7d]">
                   {social.icon}
                 </span>
                 <span>{social.label}</span>
                 <ArrowUpRight
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 text-[#171717]/35 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#fc8a7d]"
+                  className="h-3.5 w-3.5 text-[#171717]/60 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#fc8a7d]"
                 />
               </a>
             ))}
           </nav>
+          </div>
         </FadeInView>
 
-        <FadeInView y={28} delay={0.14} duration={0.75} className="shrink-0 self-center md:self-auto">
-          <AmbientFloat distance={7} duration={4.8}>
-            <motion.div
-              whileHover={{ rotate: -2, scale: 1.03 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-            >
-              <Image
-                src="/contact-avatar.png"
-                alt="Pixel art illustration of Yogesh Jamdade waving"
-                width={302}
-                height={485}
-                className="h-auto w-40 select-none sm:w-48 md:w-52"
-                style={{ imageRendering: 'pixelated' }}
-              />
-            </motion.div>
-          </AmbientFloat>
-        </FadeInView>
+        {/* Mobile-only stacked avatar (desktop avatar is locked inside the rooftop SVG above) */}
+        <div className="relative shrink-0 self-center md:hidden">
+          <Image
+            src="/contact-avatar.png"
+            alt="Pixel art illustration of Yogesh Jamdade waving"
+            width={302}
+            height={485}
+            className="h-auto w-40 select-none sm:w-48"
+            style={{ imageRendering: 'pixelated' }}
+          />
+          <div
+            aria-hidden="true"
+            className="mx-auto -mt-1 h-2.5 w-28 rounded-full bg-[#171717]/15 blur-[3px] sm:w-32"
+          />
+        </div>
       </div>
 
       {/* Bottom markers */}
       <FadeInView
         y={10}
         duration={0.5}
-        className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/35"
+        className="relative z-10 mt-20 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#171717]/45"
       >
-        <span>05 / CONTACT</span>
+        <span className="md:pl-32">05 / CONTACT</span>
         <span>YJ—005</span>
       </FadeInView>
     </section>
