@@ -18,6 +18,7 @@ const IMAGE_LOGOS: Record<string, string> = {
   obsidia: '/logos/obsidia.png',
   nova: '/logos/nova.png',
   'structured-output-parser': '/logos/structured-output-parser.png',
+  paper: '/logos/paper.png',
 };
 
 export default function ProjectLogo({

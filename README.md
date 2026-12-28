@@ -33,6 +33,7 @@ I build systems around **AI**, **infrastructure**, and **developer tools** — f
 | 09 | [StreamLog](https://github.com/yogesh201sits/streamlog) | Workflow Infrastructure | A Kafka-powered, event-driven log ingestion and processing pipeline built with Bun, TypeScript, and Hono that decouples ingestion from asynchronous processing. | Bun, TypeScript, Hono, Apache Kafka, KafkaJS, Docker |
 | 10 | [Nova](https://github.com/yogesh201sits/nova) | AI Infrastructure | An AI-powered incident triage platform that analyzes operational alerts, classifies severity, recommends a responsible team, and evaluates urgency using Cloudflare Clef AI and LangChain's RunnableLambda. | TypeScript, Bun, Hono, Zod, Next.js, LangChain, Cloudflare Clef |
 | 11 | [Structured Output Parser](https://github.com/yogesh201sits/structured-output-parser) | AI Infrastructure | A lightweight, provider-agnostic TypeScript library that generates JSON Schema format instructions from Zod schemas, extracts JSON from LLM responses, parses it, and validates typed results. | TypeScript, Bun, Zod, JSON Schema |
+| 12 | [PAPER](https://github.com/yogesh201sits/paper) | AI Agents | AI agents with their own computer — specialized agents in direct or group chats that operate an isolated cloud Linux desktop, remember context, and hand off work to each other. | Next.js, TypeScript, Tailwind CSS, Bun, Drizzle ORM, PostgreSQL, Clerk, OpenRouter, Trigger.dev, Daytona |
 
 ---
 

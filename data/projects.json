@@ -1547,5 +1547,109 @@
         "rationale": "Prevents braces inside strings (e.g. \"Use {value} here\") or trailing prose from corrupting extracted payloads."
       }
     ]
+  },
+  {
+    "id": "paper",
+    "number": "12",
+    "name": "PAPER",
+    "category": "AI AGENTS",
+    "description": "AI agents with their own computer — specialized agents in direct or group chats that operate an isolated cloud Linux desktop, remember context, and hand off work to each other.",
+    "technologies": [
+      "Next.js",
+      "TypeScript",
+      "Tailwind CSS",
+      "Bun",
+      "Drizzle ORM",
+      "PostgreSQL",
+      "Clerk",
+      "OpenRouter",
+      "Trigger.dev",
+      "Daytona"
+    ],
+    "githubUrl": "https://github.com/yogesh201sits/paper",
+    "problem": "Most AI chat applications can only talk about work rather than actually performing it on a real machine. Even when agents attempt GUI automation, relying on raw screenshots and brittle pixel coordinates makes desktop interactions fragile, hard to verify, and disconnected from multi-agent collaboration or persistent context.",
+    "overview": "PAPER gives specialized AI agents a real, isolated cloud Linux desktop powered by Daytona—complete with a terminal, filesystem, and graphical UI. Users create agents with distinct names, avatars, roles, and instructions, message them directly or bring several into a group thread, and watch them work live through noVNC. Agents control the desktop via its native accessibility tree, maintain persistent per-agent memory across conversations, hand off subtasks to better-suited teammates automatically, and run multi-step jobs asynchronously through Trigger.dev.",
+    "highlights": [
+      "Shared isolated cloud Linux desktop powered by Daytona with a terminal, filesystem, and graphical UI",
+      "Native desktop control via the accessibility tree to inspect buttons, inputs, and menus, act on them, and verify state changes without guessing pixel coordinates",
+      "Live desktop panel powered by noVNC so users can watch agents work in real time or check in later",
+      "Multi-agent direct and group chats where each bot has a distinct name, avatar, role, and instructions",
+      "Automatic subtask handoffs between agents in a thread, pulling teammate results back into a single clear reply",
+      "Persistent per-agent memory across conversations and asynchronous background execution via Trigger.dev"
+    ],
+    "architecture": {
+      "summary": "PAPER connects a Next.js + Clerk web workspace and live noVNC sandbox panel to PostgreSQL/Drizzle persistence, Trigger.dev background execution, OpenRouter model routing via the AI SDK, and a shared Daytona Linux computer.",
+      "layers": [
+        {
+          "name": "Chat Workspace & Live Desktop UI",
+          "role": "Frontend & Auth",
+          "detail": "Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, and Lucide React with Clerk authentication, streaming direct/group threads, and an embedded noVNC live desktop panel."
+        },
+        {
+          "name": "Agent Orchestration & Persistence",
+          "role": "State & Async Runtime",
+          "detail": "PostgreSQL (Neon) with Drizzle ORM stores agents, threads, and persistent per-agent memory, while OpenRouter (AI SDK) and Trigger.dev handle model calls, handoffs, and asynchronous multi-step tasks."
+        },
+        {
+          "name": "Daytona Cloud Computer",
+          "role": "Sandbox & Desktop Control",
+          "detail": "Provides an isolated Linux desktop sandbox with terminal, filesystem, and graphical UI controlled natively through Daytona's Computer Use & Accessibility API."
+        }
+      ],
+      "components": [
+        {
+          "name": "Agent & Group Chat Workspace",
+          "role": "User Interface",
+          "summary": "Supports creating specialized agents with custom names, roles, avatars, and instructions, plus direct and group threads with live reply streaming."
+        },
+        {
+          "name": "Accessibility-Tree Desktop Controller",
+          "role": "GUI Automation",
+          "summary": "Reads the desktop's accessibility tree directly to locate buttons, inputs, and menus, execute actions, and verify what changed instead of relying on brittle pixel coordinates."
+        },
+        {
+          "name": "Live Sandbox Panel (noVNC)",
+          "role": "Observability",
+          "summary": "Streams the shared Daytona Linux desktop into the workspace so users can observe agents operating apps, files, and terminals in real time."
+        },
+        {
+          "name": "Automatic Handoff Coordinator",
+          "role": "Multi-Agent Collaboration",
+          "summary": "Delegates subtasks to better-suited teammates within a group thread and synthesizes the returned result into one clear reply."
+        },
+        {
+          "name": "Per-Agent Persistent Memory",
+          "role": "Context Storage",
+          "summary": "Persists important context per agent in PostgreSQL via Drizzle ORM so users do not have to repeat instructions across conversations."
+        },
+        {
+          "name": "Trigger.dev Background Worker",
+          "role": "Async Execution",
+          "summary": "Runs multi-step agent tasks asynchronously outside the request lifecycle so long-running jobs stream smoothly and complete reliably."
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Accessibility Tree Over Screenshot Coordinates",
+        "decision": "Used Daytona's Accessibility API so agents read semantic UI elements (buttons, inputs, menus), act on them, and verify resulting changes directly.",
+        "rationale": "Eliminates brittle pixel-coordinate guessing from screenshots and makes desktop interactions more reliable and verifiable."
+      },
+      {
+        "title": "Isolated Shared Cloud Computer With Live noVNC View",
+        "decision": "Backed agents with a shared Daytona cloud Linux sandbox exposed in the UI via a live noVNC panel.",
+        "rationale": "Gives agents a real terminal, filesystem, and GUI to complete actual work while keeping execution isolated and observable in real time."
+      },
+      {
+        "title": "Asynchronous Multi-Step Execution via Trigger.dev",
+        "decision": "Offloaded multi-step agent tasks to Trigger.dev background workers while streaming updates back to the chat interface.",
+        "rationale": "Allows complex desktop workflows to continue running asynchronously without timing out or requiring users to keep watching."
+      },
+      {
+        "title": "Per-Agent Memory & Automatic Team Handoffs",
+        "decision": "Scoped persistent memory individually per agent and enabled automatic subtask delegation across agents in the same group thread.",
+        "rationale": "Lets specialized bots retain relevant context across sessions and collaborate seamlessly behind a single cohesive reply."
+      }
+    ]
   }
 ]

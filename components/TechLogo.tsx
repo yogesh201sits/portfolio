@@ -4,7 +4,9 @@ import {
   Code2,
   Database,
   Layers,
+  Monitor,
   Radio,
+  Route,
   Search,
   Terminal,
   Waves,
@@ -64,12 +66,16 @@ const TECH_LOGOS: Record<string, string> = {
 const FALLBACK_ICONS: Record<string, LucideIcon> = {
   AbortSignal: Ban,
   'Agentic AI': Bot,
+  Daytona: Monitor,
+  'Drizzle ORM': Database,
   'Event Emitter': Zap,
+  OpenRouter: Route,
   OpenTUI: Terminal,
   RAG: Layers,
   SQL: Database,
   SSE: Radio,
   Seltz: Search,
+  'Trigger.dev': Zap,
   'Web Streams API': Waves,
 };
 

@@ -23,7 +23,7 @@ const FILTER_GROUPS: { id: string; label: string; categories: string[] }[] = [
   {
     id: 'APPS',
     label: 'APPS',
-    categories: ['PRODUCTIVITY'],
+    categories: ['PRODUCTIVITY', 'AI AGENTS'],
   },
 ];
 
