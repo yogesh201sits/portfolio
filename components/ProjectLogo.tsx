@@ -19,6 +19,7 @@ const IMAGE_LOGOS: Record<string, string> = {
   nova: '/logos/nova.png',
   'structured-output-parser': '/logos/structured-output-parser.png',
   paper: '/logos/paper.png',
+  'rate-limiter': '/logos/rate-limiter.png',
 };
 
 export default function ProjectLogo({

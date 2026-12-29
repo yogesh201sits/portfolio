@@ -1651,5 +1651,149 @@
         "rationale": "Lets specialized bots retain relevant context across sessions and collaborate seamlessly behind a single cohesive reply."
       }
     ]
+  },
+  {
+    "id": "rate-limiter",
+    "number": "13",
+    "name": "Rate Limiter",
+    "category": "WORKFLOW INFRASTRUCTURE",
+    "description": "A distributed rate limiter built with Bun, Hono, TypeScript, and Redis implementing Fixed Window, Token Bucket, and Leaky Bucket behind a common engine interface with atomic Lua scripts and Prometheus metrics.",
+    "technologies": ["TypeScript", "Bun", "Hono", "Redis", "Prometheus"],
+    "githubUrl": "https://github.com/yogesh201sits/rate-limiter",
+    "problem": "In-memory rate limiting breaks down across multiple application instances because each process maintains isolated counters, while naive read-modify-write Redis updates suffer from race conditions under concurrent traffic. Applications also often couple HTTP middleware tightly to a single algorithm, making it hard to enforce different traffic policies per route or control behavior during Redis outages.",
+    "overview": "Rate Limiter is a production-oriented distributed rate limiter built with Bun, Hono, TypeScript, and Redis. It decouples HTTP middleware from algorithm logic through a shared RateLimitEngine interface, allowing centralized route policies to select Fixed Window, Token Bucket, or Leaky Bucket (with both Redis-backed atomic Lua scripts and an in-memory Leaky Bucket store). It emits standard rate-limit response headers, supports configurable fail-open and fail-closed storage modes, exposes Prometheus metrics at GET /metrics, and includes an HTTP benchmark suite.",
+    "highlights": [
+      "Three rate-limiting algorithms behind a single RateLimitEngine interface: Fixed Window, Token Bucket, and Leaky Bucket (virtual scheduling)",
+      "Distributed Redis stores using atomic Lua scripts via ioredis for race-free concurrent state updates, plus an in-memory Leaky Bucket store",
+      "Algorithm-agnostic Hono middleware driven by centralized policies (/api, /auth, /search, /burst, /leaky) with x-client-id key resolution",
+      "Standard X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, and Retry-After headers with structured 429 JSON responses",
+      "Configurable storage failure modes: closed (503 Service Unavailable) and open (allow traffic on Redis outage)",
+      "Prometheus observability via prom-client at GET /metrics and an HTTP benchmark suite measuring throughput, latency, and allow/reject counts"
+    ],
+    "architecture": {
+      "summary": "Separates Policy -> Engine -> Algorithm -> Store so Hono middleware only depends on RateLimitEngine.check(), while Redis-backed stores execute atomic Lua scripts and prom-client records per-algorithm, per-policy metrics.",
+      "diagram": "flowchart TD\n\nnode_client((\"HTTP Client\"))\n\nsubgraph group_http[\"HTTP Layer (Hono)\"]\n  node_routes[\"Hono Routes<br/>[/api, /auth, /search, /burst, /leaky]\"]\n  node_middleware[\"Rate Limit Middleware<br/>[middleware.ts]\"]\nend\n\nsubgraph group_engine[\"RateLimitEngine\"]\n  node_engine[\"RateLimitEngine.check()<br/>[limiter-interface.ts]\"]\n  node_fixed[\"Fixed Window<br/>[limiter.ts]\"]\n  node_token[\"Token Bucket<br/>[token-bucket-limiter.ts]\"]\n  node_leaky[\"Leaky Bucket<br/>[leaky-bucket-limiter.ts]\"]\nend\n\nsubgraph group_stores[\"Stores & Shared State\"]\n  node_redis_fixed[\"RedisStore<br/>Atomic Lua\"]\n  node_redis_token[\"RedisTokenBucketStore<br/>[redis-token-bucket-store.ts]\"]\n  node_redis_leaky[\"RedisLeakyBucketStore<br/>[redis-leaky-bucket-store.ts]\"]\n  node_mem_leaky[\"MemoryLeakyBucketStore<br/>[memory-leaky-bucket-store.ts]\"]\n  node_redis[(\"Redis<br/>Shared State\")]\nend\n\nsubgraph group_obs[\"Observability\"]\n  node_metrics[\"prom-client Metrics<br/>[metrics.ts]\"]\n  node_metrics_route[\"GET /metrics\"]\nend\n\nnode_client -->|\"HTTP request\"| node_routes\nnode_routes --> node_middleware\nnode_middleware -->|\"resolve policy & key\"| node_engine\nnode_engine --> node_fixed\nnode_engine --> node_token\nnode_engine --> node_leaky\nnode_fixed --> node_redis_fixed\nnode_token --> node_redis_token\nnode_leaky --> node_redis_leaky\nnode_leaky -.->|\"optional local store\"| node_mem_leaky\nnode_redis_fixed --> node_redis\nnode_redis_token --> node_redis\nnode_redis_leaky --> node_redis\nnode_middleware -.->|\"record counters & duration\"| node_metrics\nnode_metrics --> node_metrics_route\n\nclick node_middleware \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/middleware.ts\"\nclick node_engine \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/limiter-interface.ts\"\nclick node_fixed \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/limiter.ts\"\nclick node_token \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/token-bucket-limiter.ts\"\nclick node_leaky \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/leaky-bucket-limiter.ts\"\nclick node_redis_token \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/redis-token-bucket-store.ts\"\nclick node_redis_leaky \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/redis-leaky-bucket-store.ts\"\nclick node_mem_leaky \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/rate-limit/memory-leaky-bucket-store.ts\"\nclick node_metrics \"https://github.com/yogesh201sits/rate-limiter/blob/main/src/observability/metrics.ts\"\n\nclassDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554\nclassDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f\nclassDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d\nclassDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337\nclassDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81\nclass node_routes,node_middleware toneMint\nclass node_engine,node_fixed,node_token,node_leaky toneBlue\nclass node_redis_fixed,node_redis_token,node_redis_leaky,node_mem_leaky,node_redis toneAmber\nclass node_metrics,node_metrics_route toneRose\nclass node_client toneIndigo",
+      "layers": [
+        {
+          "name": "HTTP Middleware & Policy Layer",
+          "role": "Request Guard",
+          "detail": "Hono routes resolve client keys (x-client-id) and route policies, enforce open/closed failure modes, write X-RateLimit-* / Retry-After headers, and return 429 responses on rejection."
+        },
+        {
+          "name": "RateLimitEngine & Algorithms",
+          "role": "Core Engine",
+          "detail": "Common RateLimitEngine.check(key, policy) contract implemented by Fixed Window, Token Bucket, and Leaky Bucket (virtual scheduling admission control) limiters."
+        },
+        {
+          "name": "Redis Lua Stores & Observability",
+          "role": "State & Metrics",
+          "detail": "ioredis-backed stores run atomic Lua scripts for concurrent safety alongside an in-memory Leaky Bucket option, while prom-client exports metrics on GET /metrics."
+        }
+      ],
+      "components": [
+        {
+          "name": "Rate Limit Middleware",
+          "path": "src/rate-limit/middleware.ts",
+          "role": "HTTP Guard",
+          "summary": "Algorithm-agnostic Hono middleware handling key generation, policy lookup, standard response headers, 429 rejections, failure modes, and metric recording.",
+          "responsibilities": [
+            "Sets X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, and Retry-After headers",
+            "Enforces failureMode: \"closed\" (503 Service Unavailable) or \"open\" (allow) when storage fails"
+          ]
+        },
+        {
+          "name": "Engine Interface & Types",
+          "path": "src/rate-limit/limiter-interface.ts · types.ts",
+          "role": "Shared Contract",
+          "summary": "Defines RateLimitEngine.check(key, policy) and policy configuration types so new algorithms plug in without modifying middleware.",
+          "responsibilities": [
+            "Decouples policy resolution and HTTP handling from algorithm internals",
+            "Enforces TypeScript type safety across fixed-window, token-bucket, and leaky-bucket configs"
+          ]
+        },
+        {
+          "name": "Fixed Window Limiter",
+          "path": "src/rate-limit/limiter.ts",
+          "role": "Algorithm & Store",
+          "summary": "Counts requests inside fixed time windows (limit, windowSeconds) using atomic Redis Lua operations for predictable quotas.",
+          "responsibilities": [
+            "Tracks per-key request counts within fixed window boundaries",
+            "Serves routes such as GET /api/test with consistent distributed counts"
+          ]
+        },
+        {
+          "name": "Token Bucket Limiter",
+          "path": "src/rate-limit/token-bucket.ts · token-bucket-limiter.ts · redis-token-bucket-store.ts",
+          "role": "Algorithm & Store",
+          "summary": "Maintains a refilling token bucket (capacity, refillRate) allowing controlled bursts while enforcing a long-term average rate.",
+          "responsibilities": [
+            "Computes token refills and decrements atomically inside Redis Lua scripts",
+            "Serves burst-tolerant routes such as GET /burst/test"
+          ]
+        },
+        {
+          "name": "Leaky Bucket Limiter",
+          "path": "src/rate-limit/leaky-bucket.ts · leaky-bucket-limiter.ts · redis-leaky-bucket-store.ts · memory-leaky-bucket-store.ts",
+          "role": "Algorithm & Stores",
+          "summary": "Models a fixed-rate queue (capacity, leakRate) using virtual scheduling as admission control rather than delaying request execution.",
+          "responsibilities": [
+            "Provides both distributed Redis Lua and single-process in-memory store implementations",
+            "Serves smoothed-traffic routes such as GET /leaky/test"
+          ]
+        },
+        {
+          "name": "Prometheus Metrics",
+          "path": "src/observability/metrics.ts",
+          "role": "Observability",
+          "summary": "Exposes prom-client counters and histograms labeled by algorithm and policy at GET /metrics.",
+          "responsibilities": [
+            "Tracks rate_limit_requests_total, rate_limit_allowed_total, rate_limit_rejected_total, and rate_limit_errors_total",
+            "Records check latency distribution via rate_limit_check_duration_seconds"
+          ]
+        },
+        {
+          "name": "HTTP Benchmark Suite",
+          "path": "src/benchmark/rate-limit.bench.ts",
+          "role": "Benchmarking",
+          "summary": "Exercises the full HTTP -> Hono -> rate limiter -> Redis path across all three algorithms under configurable concurrency.",
+          "responsibilities": [
+            "Measures throughput, average latency, P95 latency, allowed, rejected, and error counts",
+            "Validated with 1000 requests at concurrency 50 with zero errors"
+          ]
+        }
+      ]
+    },
+    "engineeringDecisions": [
+      {
+        "title": "Atomic Redis Operations via Lua Scripts",
+        "decision": "Implemented Redis-backed Fixed Window, Token Bucket, and Leaky Bucket updates inside atomic Lua scripts via ioredis.",
+        "rationale": "Prevents read-modify-write race conditions when concurrent requests or multiple application instances access the same client key simultaneously."
+      },
+      {
+        "title": "Algorithm-Agnostic RateLimitEngine Contract",
+        "decision": "Separated Policy -> Engine -> Algorithm -> Store behind a single RateLimitEngine.check(key, policy) interface.",
+        "rationale": "Keeps Hono middleware independent of algorithm internals so new rate-limiting strategies or storage backends can be added without rewriting request handling."
+      },
+      {
+        "title": "Explicit Fail-Open and Fail-Closed Modes",
+        "decision": "Made storage outage behavior configurable per middleware policy with failureMode: \"closed\" (HTTP 503) and failureMode: \"open\" (allow).",
+        "rationale": "Lets latency-sensitive endpoints favor availability while security-sensitive routes like authentication fail safely when Redis is unreachable."
+      },
+      {
+        "title": "Virtual-Scheduling Leaky Bucket (Admission Control)",
+        "decision": "Modeled Leaky Bucket with virtual service slots rather than buffering and sleeping incoming HTTP requests.",
+        "rationale": "Enforces a smooth effective admission rate without tying up server connections or adding queueing latency to downstream handlers."
+      }
+    ],
+    "technicalNotes": [
+      {
+        "id": "benchmarks-and-metrics",
+        "title": "HTTP Benchmark Results & Prometheus Observability",
+        "tag": "Benchmarking & Metrics",
+        "readingTime": "2 min read",
+        "summary": "Recorded results for 1000 concurrent requests across the full HTTP -> Hono -> rate limiter -> Redis path, plus exposed prom-client metrics.",
+        "content": "The project includes an end-to-end HTTP benchmark (`bun run src/benchmark/rate-limit.bench.ts`) exercising the full **HTTP → Hono → Rate Limiter → Redis** path across all three configured policies.\n\n## Recorded Results\n\nConfiguration: `1000` total requests, concurrency `50`.\n\n| Algorithm | Throughput | Avg Latency | P95 Latency | Allowed | Rejected | Errors |\n| --- | --- | --- | --- | --- | --- | --- |\n| Fixed Window | 117.92 req/s | 415.59 ms | 665.90 ms | 100 | 900 | 0 |\n| Token Bucket | 22.65 req/s | 2191.20 ms | 8372.31 ms | 94 | 906 | 0 |\n| Leaky Bucket | 67.54 req/s | 735.71 ms | 1217.11 ms | 39 | 961 | 0 |\n\n> These numbers reflect the configured policies and end-to-end HTTP/Redis path rather than universal performance rankings between algorithms, since each policy uses different admission, refill, and leak rates.\n\n---\n\n## Prometheus Metrics (`GET /metrics`)\n\nAll middleware decisions are instrumented via `prom-client` with `algorithm` and `policy` labels:\n\n- `rate_limit_requests_total`\n- `rate_limit_allowed_total`\n- `rate_limit_rejected_total`\n- `rate_limit_errors_total`\n- `rate_limit_check_duration_seconds`\n\nExample metric sample:\n\n```text\nrate_limit_requests_total{\n  algorithm=\"leaky-bucket\",\n  policy=\"leaky\"\n} 36\n```"
+      }
+    ]
   }
 ]

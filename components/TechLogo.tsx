@@ -53,6 +53,7 @@ const TECH_LOGOS: Record<string, string> = {
   Playwright: '/tech/playwright.svg',
   PostgreSQL: '/tech/postgresql.svg',
   Prisma: '/tech/prisma.svg',
+  Prometheus: '/tech/prometheus.svg',
   Python: '/tech/python.svg',
   Qdrant: '/tech/qdrant.svg',
   React: '/tech/react.svg',
