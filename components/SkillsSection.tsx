@@ -1,4 +1,5 @@
 import { FadeInView, StaggerGroup, StaggerItem } from './HomeMotion';
+import LeetCodeCard from './LeetCodeCard';
 import SkillCapsule3D, { type SkillSceneVariant } from './SkillCapsule3D';
 import TechLogo from './TechLogo';
 
@@ -123,6 +124,11 @@ export default function SkillsSection() {
           </StaggerItem>
         ))}
       </StaggerGroup>
+
+      {/* LeetCode live stats card */}
+      <FadeInView y={20} duration={0.6} delay={0.1} className="relative z-10 mx-auto mt-12 max-w-6xl sm:mt-16">
+        <LeetCodeCard />
+      </FadeInView>
 
       {/* Bottom markers */}
       <FadeInView
