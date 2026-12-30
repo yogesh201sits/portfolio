@@ -144,6 +144,43 @@ function Heatmap({ calendar }: { calendar: string }) {
   );
 }
 
+const BG_BULBS = [
+  { x: "8%", y: "18%", size: 150, core: "rgba(255, 240, 195, 0.34)", mid: "rgba(255, 210, 120, 0.16)", blur: 18, dur: "5.2s", delay: "0.2s" },
+  { x: "28%", y: "12%", size: 110, core: "rgba(255, 224, 165, 0.28)", mid: "rgba(252, 138, 125, 0.12)", blur: 16, dur: "4.6s", delay: "1.1s" },
+  { x: "52%", y: "22%", size: 170, core: "rgba(255, 232, 175, 0.24)", mid: "rgba(255, 196, 98, 0.11)", blur: 24, dur: "6.0s", delay: "1.8s" },
+  { x: "78%", y: "14%", size: 135, core: "rgba(255, 200, 175, 0.3)", mid: "rgba(252, 138, 125, 0.15)", blur: 18, dur: "5.0s", delay: "0.6s" },
+  { x: "94%", y: "34%", size: 160, core: "rgba(255, 238, 185, 0.32)", mid: "rgba(255, 208, 118, 0.14)", blur: 20, dur: "5.6s", delay: "2.2s" },
+  { x: "14%", y: "74%", size: 155, core: "rgba(255, 192, 168, 0.28)", mid: "rgba(252, 138, 125, 0.14)", blur: 20, dur: "5.4s", delay: "1.5s" },
+  { x: "42%", y: "84%", size: 125, core: "rgba(255, 236, 180, 0.26)", mid: "rgba(255, 205, 115, 0.12)", blur: 18, dur: "4.9s", delay: "0.8s" },
+  { x: "69%", y: "78%", size: 145, core: "rgba(255, 224, 155, 0.28)", mid: "rgba(252, 138, 125, 0.13)", blur: 20, dur: "5.8s", delay: "2.5s" },
+  { x: "90%", y: "82%", size: 120, core: "rgba(255, 240, 195, 0.3)", mid: "rgba(255, 210, 120, 0.14)", blur: 16, dur: "4.7s", delay: "1.3s" },
+];
+
+function BackgroundBulbs() {
+  return (
+    <div className="lc-bg-bulbs" aria-hidden="true">
+      {BG_BULBS.map((bulb, idx) => (
+        <span
+          key={idx}
+          className="lc-bg-bulb"
+          style={
+            {
+              left: bulb.x,
+              top: bulb.y,
+              width: `${bulb.size}px`,
+              height: `${bulb.size}px`,
+              background: `radial-gradient(circle, ${bulb.core} 0%, ${bulb.mid} 42%, rgba(255, 200, 120, 0) 72%)`,
+              filter: `blur(${bulb.blur}px)`,
+              "--bulb-dur": bulb.dur,
+              "--bulb-delay": bulb.delay,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function LeetCodeCard() {
   const [data, setData] = useState<LeetCodeData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -210,6 +247,7 @@ export default function LeetCodeCard() {
 
   return (
     <section className="lc-card" aria-label="LeetCode statistics">
+      <BackgroundBulbs />
       <div className="lc-decoration lc-decoration-top" />
       <div className="lc-decoration lc-decoration-bottom" />
 
