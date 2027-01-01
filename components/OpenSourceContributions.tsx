@@ -862,11 +862,7 @@ export default function OpenSourceContributions({
               href="/open-source"
               className="group inline-flex items-center gap-2 rounded-full border border-white/18 bg-[#f5f2ed] px-4 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#171717] transition-colors duration-150 hover:border-[#fc8a7d] hover:bg-[#fc8a7d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc8a7d] focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717]"
             >
-              <span>
-                {totalMergedPrs > PREVIEW_LIMIT
-                  ? `View All Contributions (${totalMergedPrs})`
-                  : 'Explore Contributions'}
-              </span>
+              <span>View All Contributions</span>
               <ArrowRight
                 aria-hidden="true"
                 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
