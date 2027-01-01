@@ -1,3 +1,39 @@
+@media (prefers-reduced-motion: reduce) {
+  .lc-bg-bulb {
+    animation: none;
+  }
+}
+
+.lc-bg-bulbs {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.lc-bg-bulb {
+  position: absolute;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  opacity: 0.85;
+  animation: lc-bg-breathe var(--bulb-dur, 5s) ease-in-out
+    var(--bulb-delay, 0s) infinite;
+}
+
+@keyframes lc-bg-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+}
+
 .lc-card {
   position: relative;
   overflow: hidden;

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getAllProjects } from '@/lib/projects';
 import { FadeInView, StaggerGroup, StaggerItem } from '@/components/HomeMotion';
+import OpenSourceContributions from '@/components/OpenSourceContributions';
 import ProjectCard from '@/components/ProjectCard';
 import ProjectsBackdrop from '@/components/ProjectsBackdrop';
 
@@ -70,6 +71,11 @@ export default function ProjectsSection() {
             </StaggerItem>
           ))}
         </StaggerGroup>
+
+        {/* Open source contributions card */}
+        <FadeInView y={22} delay={0.12} duration={0.65} className="mt-14 sm:mt-16">
+          <OpenSourceContributions />
+        </FadeInView>
       </div>
 
       {/* Bottom markers */}
